@@ -35,7 +35,7 @@ button, input, select { font: inherit; color: inherit; }
   display: grid; grid-template-columns: minmax(360px, 1fr) minmax(340px, 440px);
   gap: 24px; padding: 24px; max-width: 1200px; margin: 0 auto;
 }
-@media (max-width: 860px) { .layout { grid-template-columns: 1fr; } }
+@media (max-width: 860px) { .layout { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---------- stage ---------- */
 .stage { display: flex; flex-direction: column; align-items: center; gap: 18px; padding-top: 12px; position: sticky; top: 24px; align-self: start; }
@@ -186,3 +186,33 @@ dialog.guide:not([open]) { display: none; }
 .pill.armed { color: var(--armed); } .pill.rec { color: var(--rec); } .pill.play { color: var(--play); } .pill.dub { color: var(--dub); }
 
 kbd { font-family: var(--mono); font-size: 12px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
+
+/* ---------- phones ---------- */
+@media (max-width: 560px) {
+  .top { padding: 10px 16px; gap: 8px; }
+  .top .ghost { padding: 5px 8px; font-size: 13px; }
+  .layout { padding: 16px; gap: 16px; }
+  .stage, .panels, .card { min-width: 0; }
+  .card { padding: 12px 14px; }
+  .row { grid-template-columns: 92px minmax(0, 1fr); gap: 8px; }
+  .row > * { min-width: 0; }
+  .seg button { min-width: 0; flex: 1; padding: 6px 4px; }
+  .seg { width: 100%; display: flex; }
+  #modeSeg { width: auto; }
+  .tempo { gap: 4px; }
+  .tempo input { width: 100%; min-width: 0; flex: 1; }
+  .tempo button { flex: none; padding: 6px 9px; }
+  .inline { flex-wrap: wrap; }
+  .transport { gap: 6px; }
+  .tbtn { padding: 8px 11px; }
+  .pedal-wrap { width: min(300px, 78vw); }
+  .layers li { grid-template-columns: minmax(0, 1fr) 72px auto; gap: 8px; }
+  .layers .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .midi-map td:first-child { padding-right: 8px; }
+}
+@media (max-width: 360px) {
+  .row { grid-template-columns: 72px minmax(0, 1fr); }
+  .row > label { font-size: 12px; }
+  .top .ghost { padding: 4px 6px; font-size: 12px; }
+  .edition { display: none; }
+}
