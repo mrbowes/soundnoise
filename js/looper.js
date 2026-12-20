@@ -21,6 +21,8 @@ import { mod } from './util.js';
 
 let nextId = 1;
 
+const defaultEdits = () => ({ volume: 1, muted: false, solo: false, pan: 0, offset: 0, reversed: false });
+
 export class Looper extends EventTarget {
   constructor({ engine, transport, capture, settings }) {
     super();
@@ -328,6 +330,7 @@ export class Looper extends EventTarget {
     } catch {}
     layer.source = null;
     this.redoStack.push(layer);
+    this._applyGains();
     this._emit('layers');
     this._emit('saved-state-changed');
     return true;
@@ -337,6 +340,7 @@ export class Looper extends EventTarget {
     const layer = this.redoStack.pop();
     if (!layer) return false;
     this.layers.push(layer);
+    this._applyGains();
     if (this.isPlaying) this._startSource(layer, this.now + 0.03);
     this._emit('layers');
     this._emit('saved-state-changed');
@@ -358,23 +362,90 @@ export class Looper extends EventTarget {
   // ---------- layers ----------
   _newLayer(name) {
     const gain = this.ctx.createGain();
-    gain.connect(this.engine.loopBus);
-    return { id: nextId++, name, gain, volume: 1, muted: false, source: null, buffer: null, data: null, session: null, window: null, pending: true };
+    const panner = this.ctx.createStereoPanner();
+    gain.connect(panner).connect(this.engine.loopBus);
+    return {
+      id: nextId++,
+      name,
+      gain,
+      panner,
+      source: null,
+      buffer: null,
+      data: null, // the original recording, never modified by edits
+      session: null,
+      window: null,
+      pending: true,
+      // Non-destructive edits, applied at playback and export:
+      ...defaultEdits(),
+    };
   }
 
+  // ---------- layer edits (non-destructive) ----------
+  _edited(layer, structural = false) {
+    this._emit('layer-edit', layer);
+    if (structural) this._emit('layers');
+    this._emit('saved-state-changed');
+  }
   setLayerVolume(layer, v) {
     layer.volume = v;
-    this._applyGain(layer);
-    this._emit('saved-state-changed');
+    this._applyGains();
+    this._edited(layer);
   }
   setLayerMuted(layer, muted) {
     layer.muted = muted;
-    this._applyGain(layer);
-    this._emit('layers');
-    this._emit('saved-state-changed');
+    this._applyGains();
+    this._edited(layer, true);
   }
-  _applyGain(layer) {
-    layer.gain.gain.setTargetAtTime(layer.muted ? 0 : layer.volume, this.now, 0.01);
+  setLayerSolo(layer, solo) {
+    layer.solo = solo;
+    this._applyGains();
+    this._edited(layer, true);
+  }
+  setLayerPan(layer, pan) {
+    layer.pan = Math.max(-1, Math.min(1, pan));
+    layer.panner.pan.setTargetAtTime(layer.pan, this.now, 0.01);
+    this._edited(layer);
+  }
+  /** Move a layer in time. Wraps around the loop. */
+  setLayerOffset(layer, seconds) {
+    layer.offset = this.L ? mod(seconds, this.L) : 0;
+    if (layer.offset > this.L - 1e-6) layer.offset = 0;
+    this._restartIfPlaying(layer);
+    this._edited(layer);
+  }
+  setLayerReversed(layer, reversed) {
+    layer.reversed = reversed;
+    this._updateBuffer(layer);
+    this._restartIfPlaying(layer);
+    this._edited(layer, true);
+  }
+  resetLayerEdits(layer) {
+    const wasReversed = layer.reversed;
+    Object.assign(layer, defaultEdits());
+    layer.panner.pan.setTargetAtTime(0, this.now, 0.01);
+    this._applyGains();
+    if (wasReversed) this._updateBuffer(layer);
+    this._restartIfPlaying(layer);
+    this._edited(layer, true);
+  }
+  get anySolo() {
+    return this.layers.some((l) => l.solo);
+  }
+  /** Gain actually heard for a layer (volume, mute and solo combined). */
+  effectiveGain(layer) {
+    if (layer.muted) return 0;
+    if (this.anySolo && !layer.solo) return 0;
+    return layer.volume;
+  }
+  _applyGains() {
+    for (const l of [...this.layers, ...this.redoStack]) l.gain.gain.setTargetAtTime(this.effectiveGain(l), this.now, 0.01);
+  }
+  _restartIfPlaying(layer) {
+    if (this.isPlaying && this.layers.includes(layer) && layer.buffer) this._startSource(layer, this.now + 0.03);
+  }
+  _updateBuffer(layer) {
+    if (!layer.data) return;
+    layer.buffer = this._makeBuffer(layer.reversed ? layer.data.slice().reverse() : layer.data);
   }
 
   _discardLayer(layer) {
@@ -413,7 +484,7 @@ export class Looper extends EventTarget {
     const data = new Float32Array(this.LF);
     this._renderInto(data, layer.session ? layer.session.chunks : [], from, to);
     layer.data = data;
-    layer.buffer = this._makeBuffer(data);
+    this._updateBuffer(layer);
   }
 
   _makeBuffer(data) {
@@ -439,7 +510,7 @@ export class Looper extends EventTarget {
     src.buffer = layer.buffer;
     src.loop = true;
     src.connect(layer.gain);
-    src.start(when, mod(when - this.S, this.L));
+    src.start(when, mod(when - this.S - (layer.offset || 0), this.L));
     if (layer.source) {
       try {
         layer.source.stop(when);
@@ -465,7 +536,16 @@ export class Looper extends EventTarget {
       spb: this.transport.spb,
       layers: this.layers
         .filter((l) => !l.pending && l.data)
-        .map((l) => ({ name: l.name, volume: l.volume, muted: l.muted, data: l.data })),
+        .map((l) => ({
+          name: l.name,
+          volume: l.volume,
+          muted: l.muted,
+          solo: l.solo,
+          pan: l.pan,
+          reversed: l.reversed,
+          offsetFrac: this.L ? l.offset / this.L : 0, // survives sample-rate changes
+          data: l.data,
+        })),
     };
   }
 
@@ -488,13 +568,18 @@ export class Looper extends EventTarget {
       }
       const layer = this._newLayer(s.name);
       layer.data = data;
-      layer.buffer = this._makeBuffer(data);
-      layer.volume = s.volume;
-      layer.muted = s.muted;
+      layer.volume = s.volume ?? 1;
+      layer.muted = !!s.muted;
+      layer.solo = !!s.solo;
+      layer.pan = s.pan || 0;
+      layer.reversed = !!s.reversed;
+      layer.offset = (s.offsetFrac || 0) * this.L;
+      layer.panner.pan.value = layer.pan;
       layer.pending = false;
-      this._applyGain(layer);
+      this._updateBuffer(layer);
       this.layers.push(layer);
     }
+    this._applyGains();
     this._setState('stopped');
     this._emit('layers');
     return true;

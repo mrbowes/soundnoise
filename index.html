@@ -57,6 +57,8 @@
             <div class="playhead" hidden></div>
           </div>
         </div>
+        <p class="lanes-tip" id="lanesTip" hidden>Tap a layer to edit it · drag a waveform to move it in time</p>
+        <div class="editor" id="editor" hidden></div>
       </section>
 
       <section class="panels">
@@ -165,7 +167,7 @@
 
         <div class="card">
           <h2>Layers</h2>
-          <ul class="layers" id="layerList"></ul>
+          <p class="hint">Edit, mute and move layers in the lanes under the pedal.</p>
           <div class="row">
             <label for="loopVol">Loop volume</label>
             <input type="range" id="loopVol" min="0" max="1.5" step="0.01" />

@@ -15,6 +15,7 @@ import { Midi, MIDI_ACTIONS, describeBinding } from './controls/midi.js';
 import * as storage from './storage.js';
 import { startTicker } from './ticker.js';
 import { Lanes } from './ui/lanes.js';
+import { LayerEditor } from './ui/layer-editor.js';
 import { clamp, mod } from './util.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -28,7 +29,11 @@ const transport = new Transport(engine);
 const metronome = new Metronome(engine, transport, settings);
 const looper = new Looper({ engine, transport, capture, settings });
 metronome.isLoopPlaying = () => looper.isPlaying;
-const lanes = new Lanes(document.querySelector('#lanes'), looper, transport);
+const editor = new LayerEditor(document.querySelector('#editor'), { looper, transport, settings, onClose: () => lanes.select(null) });
+const lanes = new Lanes(document.querySelector('#lanes'), { looper, transport, settings, onSelect: (layer) => {
+    editor.open(layer);
+    document.querySelector('#lanesTip').hidden = !looper.layers.length || !!layer;
+  } });
 
 transport.setSignature(settings.get('sig'));
 transport.setTempo(settings.get('bpm'));
@@ -491,7 +496,8 @@ async function downloadMix() {
       sampleRate: engine.sampleRate,
     });
   }
-  const blob = encodeWav(mixLayers(layers, looper.LF, click), engine.sampleRate);
+  const mix = mixLayers(layers, looper.LF, { sampleRate: engine.sampleRate, gainOf: (l) => looper.effectiveGain(l), click });
+  const blob = encodeWav(mix, engine.sampleRate);
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = `soundnoise-${looper.bars}bars-${Math.round(transport.bpm)}bpm${withClick ? '-click' : ''}.wav`;
@@ -503,39 +509,6 @@ $('#exportBtn').addEventListener('click', () => guarded(downloadMix));
 $('#downloadBtn').addEventListener('click', () => guarded(downloadMix));
 $('#exportClick').addEventListener('change', (e) => settings.set('export.includeClick', e.target.checked));
 
-function renderLayers() {
-  const ul = $('#layerList');
-  ul.innerHTML = '';
-  if (!looper.layers.length) {
-    ul.innerHTML = '<li class="empty">No layers yet.</li>';
-  }
-  looper.layers.forEach((layer) => {
-    const li = document.createElement('li');
-    li.className = (layer.pending ? 'pending ' : '') + (layer.muted ? 'muted-layer' : '');
-    const name = document.createElement('span');
-    name.className = 'name';
-    name.textContent = layer.name + (layer.pending ? (looper.overdub?.layer === layer ? ' · recording' : ' · finishing') : '');
-    const vol = document.createElement('input');
-    vol.type = 'range';
-    vol.min = 0;
-    vol.max = 1.5;
-    vol.step = 0.01;
-    vol.value = layer.volume;
-    vol.oninput = () => looper.setLayerVolume(layer, Number(vol.value));
-    const mute = document.createElement('button');
-    mute.className = 'small';
-    mute.textContent = layer.muted ? 'Unmute' : 'Mute';
-    mute.onclick = () => looper.setLayerMuted(layer, !layer.muted);
-    li.append(name, vol, mute);
-    ul.append(li);
-  });
-  if (looper.redoStack.length) {
-    const li = document.createElement('li');
-    li.className = 'empty';
-    li.textContent = `${looper.redoStack.length} undone layer${looper.redoStack.length > 1 ? 's' : ''} (Redo to restore)`;
-    ul.append(li);
-  }
-}
 
 // ---------------------------------------------------------------- render
 const PEDAL_TEXT = {
@@ -679,14 +652,15 @@ looper.addEventListener('saved-state-changed', () => {
   }, 400);
 });
 
+looper.addEventListener('layer-edit', () => lanes.sync());
 looper.addEventListener('change', () => {
   syncTransport();
   lanes.sync();
   render();
 });
 looper.addEventListener('layers', () => {
-  renderLayers();
   lanes.sync();
+  $('#lanesTip').hidden = !looper.layers.length || !!lanes.selected;
   render();
 });
 
@@ -703,7 +677,6 @@ $('#edition').textContent = EDITION === 'full' ? 'full' : 'base';
     }
   }
   render();
-  renderLayers();
   renderInput();
   renderMidi();
   updateLatency();
