@@ -30,6 +30,15 @@ Keyboard: **R** rec/play/dub · **S** stop · **Z** / **Shift+Z** undo/redo · h
 
 MIDI: by default the **sustain pedal (CC 64)** on a connected keyboard is the main pedal. Every action can be mapped with *Learn*.
 
+## Layer lanes & editing
+
+Under the pedal, every layer has a lane with its waveform on a bar/beat grid. Tap a lane to open its editor:
+
+- **Move in time:** drag the waveform sideways, or use the −1/16 · −5 ms · +5 ms · +1/16 buttons. Moves wrap around the loop and snap to 16th notes unless **Snap** is off.
+- **Volume, pan, solo, mute, reverse,** and **Reset edits**.
+
+Edits are non-destructive: the original recording is kept and the edits are applied at playback, saved with the loop, and included in the (stereo) WAV download.
+
 ## Modes
 
 - **Bar mode:** pick 1/2/4/8/16 bars. Recording starts on beat one (after an optional count-in, or on the next bar if the metronome is already running), then auto-closes. Tap early to close on the nearest bar line.
@@ -59,6 +68,9 @@ js/
     input.js           mic / interface input, monitoring
     calibrate.js       round-trip latency measurement
     wav.js             mixdown + WAV export
+  ui/
+    lanes.js           layer lanes: waveforms, playhead, select, drag-to-slide
+    layer-editor.js    edit panel for the selected layer
   controls/
     gestures.js        tap / double-tap / hold detection
     midi.js            Web MIDI input + learn
