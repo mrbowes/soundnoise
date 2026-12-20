@@ -384,19 +384,26 @@ $('#countInSelect').addEventListener('change', (e) => settings.set('countIn', Nu
 
 const soundSelect = $('#soundSelect');
 for (const [k, v] of Object.entries(SOUNDS)) soundSelect.add(new Option(v, k));
-soundSelect.addEventListener('change', () => {
-  settings.set('metronome.sound', soundSelect.value);
+/** True while the metronome is actually clicking (so a preview would clash with it). */
+const metronomeAudible = () =>
+  audioReady && transport.running && settings.get('metronome.enabled') && (settings.get('metronome.duringPlayback') || !looper.isPlaying);
+
+function previewSound(fromButton) {
   guarded(async () => {
     await ensureAudio();
+    // Already clicking: the new sound takes over on the next beat; a preview on top would be off the beat.
+    if (metronomeAudible()) {
+      if (fromButton) showStatus("The metronome is playing, so you're already hearing this sound on the beat.");
+      return;
+    }
     metronome.preview(soundSelect.value);
   });
+}
+soundSelect.addEventListener('change', () => {
+  settings.set('metronome.sound', soundSelect.value);
+  previewSound(false);
 });
-$('#previewBtn').addEventListener('click', () =>
-  guarded(async () => {
-    await ensureAudio();
-    metronome.preview(soundSelect.value);
-  }),
-);
+$('#previewBtn').addEventListener('click', () => previewSound(true));
 $('#metroToggle').addEventListener('change', (e) => toggleMetronome(e.target.checked));
 $('#metroVol').addEventListener('input', (e) => {
   settings.set('metronome.volume', Number(e.target.value));
