@@ -22,6 +22,9 @@ const DEFAULTS = {
   },
   latencyMs: null, // null = automatic estimate; number = calibrated/manual
   loopVolume: 0.9,
+  export: {
+    includeClick: false, // mix the metronome / drum groove into downloads
+  },
   midi: {
     map: {
       pedal: { type: 'cc', num: 64 }, // sustain pedal plugged into the keyboard = foot pedal

@@ -15,16 +15,40 @@ export const SOUNDS = {
 
 const LEVEL = [0.5, 0.72, 1];
 
-let noiseBuf = null;
+const noiseBufs = new WeakMap(); // one per context (live + offline export renders)
 function noise(ctx) {
-  if (!noiseBuf) {
-    noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
-    const d = noiseBuf.getChannelData(0);
+  let buf = noiseBufs.get(ctx);
+  if (!buf) {
+    buf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const d = buf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    noiseBufs.set(ctx, buf);
   }
   const src = ctx.createBufferSource();
-  src.buffer = noiseBuf;
+  src.buffer = buf;
   return src;
+}
+
+/**
+ * Render the metronome for exactly one loop (for export). Sound that rings past the
+ * loop end is wrapped back to the start, so the file loops seamlessly.
+ */
+export async function renderClickTrack({ sound, volume, sig, spb, bars, length, sampleRate }) {
+  const tail = sampleRate; // 1 s of ring-out to wrap around
+  const off = new OfflineAudioContext(1, length + tail, sampleRate);
+  const out = off.createGain();
+  out.gain.value = volume;
+  out.connect(off.destination);
+  const voice = VOICES[sound] || VOICES.stick;
+  for (let i = 0; i < bars * sig.beats; i++) {
+    const beatInBar = i % sig.beats;
+    const accent = beatInBar === 0 ? 2 : sig.groups.includes(beatInBar) ? 1 : 0;
+    voice(off, out, i * spb + 0.0005, accent, { beatInBar, sig, spb });
+  }
+  const rendered = (await off.startRendering()).getChannelData(0);
+  const data = rendered.slice(0, length);
+  for (let i = 0; i < tail; i++) data[i % length] += rendered[length + i];
+  return data;
 }
 
 function envGain(ctx, t, peak, decay, attack = 0.001) {

@@ -48,6 +48,7 @@
           <button id="undoBtn" class="tbtn" title="Undo last layer (Z)"><span class="ico">↶</span>Undo</button>
           <button id="redoBtn" class="tbtn" title="Redo (Shift+Z)"><span class="ico">↷</span>Redo</button>
           <button id="clearBtn" class="tbtn danger" title="Hold to clear (hold C)"><span class="fill" id="clearFill"></span><span class="ico">✕</span>Hold to clear</button>
+          <button id="downloadBtn" class="tbtn save" title="Download the loop as a WAV file" data-feature="exportWav"><span class="ico">↓</span>Download</button>
         </div>
         <p class="status" id="status" role="status"></p>
       </section>
@@ -163,6 +164,11 @@
             <label for="loopVol">Loop volume</label>
             <input type="range" id="loopVol" min="0" max="1.5" step="0.01" />
           </div>
+          <div class="row" data-feature="exportWav">
+            <label for="exportClick">Download</label>
+            <label class="check"><input type="checkbox" id="exportClick" /> include metronome</label>
+          </div>
+          <p class="hint" data-feature="exportWav">Uses the metronome's current sound and volume. Choose “Kick + snare + hat” to download with a drum groove.</p>
           <div class="row" data-feature="exportWav">
             <label></label>
             <button id="exportBtn" class="small">Download mix (.wav)</button>

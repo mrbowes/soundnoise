@@ -1,7 +1,7 @@
 // Mix layers and encode a 16-bit mono WAV.
 
-export function mixLayers(layers, length) {
-  const out = new Float32Array(length);
+export function mixLayers(layers, length, extra = null) {
+  const out = extra ? Float32Array.from(extra) : new Float32Array(length);
   for (const l of layers) {
     if (l.muted || !l.data) continue;
     const v = l.volume;

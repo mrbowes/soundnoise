@@ -92,6 +92,9 @@ button, input, select { font: inherit; color: inherit; }
 .tbtn .ico { font-size: 12px; color: var(--muted); }
 .tbtn.rec .ico { color: var(--rec); }
 .tbtn.danger:hover:not(:disabled) { border-color: #6b2d2d; }
+.tbtn.save { background: #2b6fd6; border-color: #3b7fe6; color: #fff; font-weight: 600; }
+.tbtn.save .ico { color: #fff; }
+.tbtn.save:hover:not(:disabled) { background: #3a7fe8; border-color: #5a95ee; }
 .tbtn .fill { position: absolute; inset: 0; background: #ff4d4d33; transform-origin: left; transform: scaleX(0); pointer-events: none; }
 
 .status { min-height: 20px; margin: 0; color: var(--muted); font-size: 13px; text-align: center; max-width: 440px; }

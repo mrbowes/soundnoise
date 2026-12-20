@@ -6,7 +6,7 @@ import { Engine } from './audio/engine.js';
 import { Capture } from './audio/capture.js';
 import { Input } from './audio/input.js';
 import { Transport, SIGNATURES } from './audio/transport.js';
-import { Metronome, SOUNDS } from './audio/metronome.js';
+import { Metronome, SOUNDS, renderClickTrack } from './audio/metronome.js';
 import { calibrate } from './audio/calibrate.js';
 import { mixLayers, encodeWav } from './audio/wav.js';
 import { Looper } from './looper.js';
@@ -472,16 +472,34 @@ $('#loopVol').addEventListener('input', (e) => {
   settings.set('loopVolume', Number(e.target.value));
   if (audioReady) engine.loopVol.gain.setTargetAtTime(Number(e.target.value), engine.now, 0.01);
 });
-$('#exportBtn').addEventListener('click', () => {
+async function downloadMix() {
   const layers = looper.layers.filter((l) => !l.pending);
   if (!layers.length) return showStatus('Record a loop first.');
-  const blob = encodeWav(mixLayers(layers, looper.LF), engine.sampleRate);
+  const withClick = settings.get('export.includeClick');
+  let click = null;
+  if (withClick) {
+    const m = settings.get('metronome');
+    click = await renderClickTrack({
+      sound: m.sound,
+      volume: m.volume,
+      sig: transport.sig,
+      spb: transport.spb,
+      bars: looper.bars,
+      length: looper.LF,
+      sampleRate: engine.sampleRate,
+    });
+  }
+  const blob = encodeWav(mixLayers(layers, looper.LF, click), engine.sampleRate);
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `soundnoise-${looper.bars}bars-${Math.round(transport.bpm)}bpm.wav`;
+  a.download = `soundnoise-${looper.bars}bars-${Math.round(transport.bpm)}bpm${withClick ? '-click' : ''}.wav`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-});
+  showStatus(`Downloaded ${a.download}`);
+}
+$('#exportBtn').addEventListener('click', () => guarded(downloadMix));
+$('#downloadBtn').addEventListener('click', () => guarded(downloadMix));
+$('#exportClick').addEventListener('change', (e) => settings.set('export.includeClick', e.target.checked));
 
 function renderLayers() {
   const ul = $('#layerList');
@@ -577,6 +595,8 @@ function render() {
   $('#monitorToggle').checked = settings.get('input.monitor');
   $('#loopVol').value = settings.get('loopVolume');
   $('#exportBtn').disabled = !looper.hasLoop;
+  $('#downloadBtn').disabled = !looper.hasLoop;
+  $('#exportClick').checked = settings.get('export.includeClick');
 }
 
 // ---------------------------------------------------------------- animation frame
