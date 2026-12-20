@@ -14,6 +14,7 @@ import { PedalGesture, HoldGesture, bindPointer } from './controls/gestures.js';
 import { Midi, MIDI_ACTIONS, describeBinding } from './controls/midi.js';
 import * as storage from './storage.js';
 import { startTicker } from './ticker.js';
+import { Lanes } from './ui/lanes.js';
 import { clamp, mod } from './util.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -27,6 +28,7 @@ const transport = new Transport(engine);
 const metronome = new Metronome(engine, transport, settings);
 const looper = new Looper({ engine, transport, capture, settings });
 metronome.isLoopPlaying = () => looper.isPlaying;
+const lanes = new Lanes(document.querySelector('#lanes'), looper, transport);
 
 transport.setSignature(settings.get('sig'));
 transport.setTempo(settings.get('bpm'));
@@ -658,6 +660,7 @@ function draw() {
     readout = `Saved: ${savedSession.bars} bars · ${savedSession.layers.length} layers`;
   }
   $('#progressRing').style.strokeDashoffset = 590.6 * (1 - p);
+  lanes.draw(audioReady && looper.isPlaying ? looper.positionAt(now) : null);
   $('#barReadout').textContent = readout;
 
   // Input meter
@@ -678,10 +681,12 @@ looper.addEventListener('saved-state-changed', () => {
 
 looper.addEventListener('change', () => {
   syncTransport();
+  lanes.sync();
   render();
 });
 looper.addEventListener('layers', () => {
   renderLayers();
+  lanes.sync();
   render();
 });
 

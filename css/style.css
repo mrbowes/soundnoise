@@ -38,8 +38,9 @@ button, input, select { font: inherit; color: inherit; }
 @media (max-width: 860px) { .layout { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---------- stage ---------- */
-.stage { display: flex; flex-direction: column; align-items: center; gap: 18px; padding-top: 12px; position: sticky; top: 24px; align-self: start; }
-@media (max-width: 860px) { .stage { position: static; } }
+.stage { display: flex; flex-direction: column; align-items: center; gap: 18px; padding-top: 12px; align-self: start; }
+/* Keep the pedal in view while scrolling settings, on screens tall enough to fit it. */
+@media (min-width: 861px) and (min-height: 940px) { .stage { position: sticky; top: 24px; } }
 
 .pedal-wrap { position: relative; width: min(340px, 80vw); aspect-ratio: 1; }
 .rings { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); pointer-events: none; }
@@ -216,3 +217,26 @@ kbd { font-family: var(--mono); font-size: 12px; background: var(--panel-2); bor
   .top .ghost { padding: 4px 6px; font-size: 12px; }
   .edition { display: none; }
 }
+
+/* ---------- layer lanes ---------- */
+.lanes { width: 100%; max-width: 640px; max-height: 42vh; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.lanes-inner { position: relative; --head: 104px; --p: 0; }
+.lane { display: grid; grid-template-columns: var(--head) minmax(0, 1fr); height: 44px; border-bottom: 1px solid var(--line); }
+.lane:nth-last-child(2) { border-bottom: 0; }
+.lane-head { display: flex; align-items: center; gap: 6px; padding: 0 6px 0 10px; min-width: 0; border-right: 1px solid var(--line); background: var(--panel-2); }
+.lane-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex: none; }
+.lane-name { flex: 1; min-width: 0; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lane-mute { flex: none; width: 22px; height: 22px; padding: 0; font: 600 11px var(--mono); color: var(--muted); background: transparent; border: 1px solid var(--line); border-radius: 4px; cursor: pointer; }
+.lane-mute.on { background: var(--stop); border-color: var(--stop); color: #111; }
+.lane-wave { position: relative; min-width: 0; }
+.lane-wave canvas { position: absolute; inset: 4px 0; width: 100%; height: calc(100% - 8px); }
+.lane.muted .lane-wave, .lane.muted .lane-name { opacity: 0.35; }
+.lane.recording .lane-head { box-shadow: inset 3px 0 0 var(--dub); }
+.lane.recording .lane-name::after { content: ' ● rec'; color: var(--dub); }
+.lane.pending .lane-name { color: var(--muted); }
+.playhead { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--text); opacity: 0.85; pointer-events: none;
+  left: calc(var(--head) + (100% - var(--head)) * var(--p)); }
+@media (max-width: 560px) { .lanes-inner { --head: 84px; } .lane { height: 40px; } }
+
+/* Press-and-hold controls must not select text (iOS/Android long-press). */
+.pedal, .transport, .tbtn, .lanes, .lane-mute { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
