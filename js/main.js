@@ -1,6 +1,6 @@
 // Wires the UI, controls (pointer / keyboard / MIDI) and the audio engine together.
 
-import { FEATURES, EDITION } from './config.js';
+import { FEATURES, EDITION, VERSION } from './config.js';
 import { Settings } from './settings.js';
 import { Engine } from './audio/engine.js';
 import { Capture } from './audio/capture.js';
@@ -667,6 +667,7 @@ looper.addEventListener('layers', () => {
 // ---------------------------------------------------------------- boot
 document.querySelectorAll('[data-feature]').forEach((el) => (el.hidden = !FEATURES[el.dataset.feature]));
 $('#edition').textContent = EDITION === 'full' ? 'full' : 'base';
+$('#version').textContent = `v${VERSION}`;
 
 (async () => {
   if (FEATURES.persistence) {
