@@ -1,0 +1,30 @@
+// Edition / feature flags.
+//
+// "base" = the simple free version: default mic only, no saving between visits.
+// "full" = everything: input selection, monitoring, channel select, saving, export.
+//
+// The default is "full" for now. Preview the base edition with ?edition=base in the URL.
+// Future expansion points (multi-track, sequencer) get a flag here first.
+
+const EDITIONS = {
+  base: {
+    inputSelection: false, // choose input device + channel (interfaces)
+    monitoring: false,     // hear your input through the app
+    persistence: false,    // keep the loop between visits (IndexedDB)
+    exportWav: false,      // download the mix as a WAV
+    multiTrack: false,     // future: several independent loop tracks
+    sequencer: false,      // future: drum sequencer instead of plain metronome
+  },
+  full: {
+    inputSelection: true,
+    monitoring: true,
+    persistence: true,
+    exportWav: true,
+    multiTrack: false,
+    sequencer: false,
+  },
+};
+
+const requested = new URLSearchParams(location.search).get('edition');
+export const EDITION = EDITIONS[requested] ? requested : 'full';
+export const FEATURES = EDITIONS[EDITION];

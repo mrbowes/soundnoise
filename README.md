@@ -1,0 +1,75 @@
+# soundnoise
+
+A browser looper: record a phrase, loop it forever, stack overdubs on top. It works like a looper pedal, driven by mouse, keyboard or a MIDI keyboard/foot controller.
+
+Plain HTML + JavaScript (ES modules), no build step. Built for desktop Chrome.
+
+## Run it
+
+Any static server works (the mic and AudioWorklet need `http://localhost` or `https://`, not `file://`):
+
+```sh
+python3 -m http.server 8000
+# open http://localhost:8000
+```
+
+Or enable GitHub Pages for this repo (Settings → Pages → Deploy from branch → `main` / root).
+
+`?edition=base` previews the base edition (default mic only, no saving).
+
+## Controls
+
+| Pedal (click, **Space**, or MIDI pedal) | Action |
+| --- | --- |
+| Tap | Record → close loop → overdub on/off · Play when stopped |
+| Double-tap | Stop |
+| Hold 1.5 s | Undo last overdub (hold again to redo) |
+| Double-tap + hold 2 s | Clear |
+
+Keyboard: **R** rec/play/dub · **S** stop · **Z** / **Shift+Z** undo/redo · hold **C** clear · **M** metronome · **T** tap tempo · **↑/↓** tempo.
+
+MIDI: by default the **sustain pedal (CC 64)** on a connected keyboard is the main pedal. Every action can be mapped with *Learn*.
+
+## Modes
+
+- **Bar mode:** pick 1/2/4/8/16 bars. Recording starts on beat one (after an optional count-in, or on the next bar if the metronome is already running), then auto-closes. Tap early to close on the nearest bar line.
+- **Free mode:** recording starts the instant you tap and ends when you tap again. The loop keeps its exact length, and the tempo is adjusted so it is a whole number of bars (so the metronome, and later a sequencer, line up with it).
+
+## Latency
+
+Recorded audio arrives late (speaker output + input path). Each take is shifted back by the latency value so overdubs land on the beat. Use **Calibrate** (speakers, not headphones, quiet room) or set it by hand: if overdubs sound late, increase it.
+
+## Code map
+
+```
+js/
+  config.js            edition feature flags (base / full)
+  main.js              UI + wiring
+  looper.js            state machine, layers, undo/redo, timing math
+  settings.js          localStorage settings
+  storage.js           IndexedDB loop persistence
+  ticker.js            worker-driven 20 ms tick (keeps going in background tabs)
+  util.js
+  audio/
+    engine.js          AudioContext + buses (loop, click, master)
+    transport.js       shared musical clock with look-ahead scheduling (+ time signatures)
+    metronome.js       synthesized click voices
+    capture-worklet.js audio-thread input capture, frame-stamped chunks
+    capture.js         rolling input history + capture sessions
+    input.js           mic / interface input, monitoring
+    calibrate.js       round-trip latency measurement
+    wav.js             mixdown + WAV export
+  controls/
+    gestures.js        tap / double-tap / hold detection
+    midi.js            Web MIDI input + learn
+```
+
+### Timing model
+
+`S` is the audio-clock time of loop position 0 and `L` the loop length. A captured frame `f` belongs to loop position `(f − latency·sr − S·sr) mod LF`. Takes keep their raw input chunks and are rendered into loop-length buffers with that mapping. Layers play as looping `AudioBufferSourceNode`s started at sample-accurate times. While an overdub is in progress, its buffer is swapped seamlessly every half loop, so you hear earlier passes of it on later passes.
+
+## Roadmap
+
+- **Sequencer:** subscribe to `transport.onBeat()` like the metronome does (beat time + `spb` gives subdivisions), with its own bus in `engine.js`. Gated by `FEATURES.sequencer`.
+- **Multi-track:** several `Looper` instances sharing one transport. Gated by `FEATURES.multiTrack`.
+- **Safari / iOS:** test AudioWorklet + getUserMedia quirks, and the lack of Web MIDI.

@@ -1,0 +1,684 @@
+// Wires the UI, controls (pointer / keyboard / MIDI) and the audio engine together.
+
+import { FEATURES, EDITION } from './config.js';
+import { Settings } from './settings.js';
+import { Engine } from './audio/engine.js';
+import { Capture } from './audio/capture.js';
+import { Input } from './audio/input.js';
+import { Transport, SIGNATURES } from './audio/transport.js';
+import { Metronome, SOUNDS } from './audio/metronome.js';
+import { calibrate } from './audio/calibrate.js';
+import { mixLayers, encodeWav } from './audio/wav.js';
+import { Looper } from './looper.js';
+import { PedalGesture, HoldGesture, bindPointer } from './controls/gestures.js';
+import { Midi, MIDI_ACTIONS, describeBinding } from './controls/midi.js';
+import * as storage from './storage.js';
+import { startTicker } from './ticker.js';
+import { clamp, mod } from './util.js';
+
+const $ = (sel) => document.querySelector(sel);
+
+// ---------------------------------------------------------------- core objects
+const settings = new Settings();
+const engine = new Engine();
+const capture = new Capture(engine);
+const input = new Input(engine, capture);
+const transport = new Transport(engine);
+const metronome = new Metronome(engine, transport, settings);
+const looper = new Looper({ engine, transport, capture, settings });
+metronome.isLoopPlaying = () => looper.isPlaying;
+
+transport.setSignature(settings.get('sig'));
+transport.setTempo(settings.get('bpm'));
+
+// Exposed for debugging in the console.
+window.soundnoise = { settings, engine, capture, input, transport, metronome, looper };
+
+let audioReady = false;
+let savedSession = null;
+
+async function ensureAudio() {
+  if (audioReady) {
+    if (engine.ctx.state !== 'running') await engine.ctx.resume();
+    return;
+  }
+  await engine.init();
+  capture.init();
+  metronome.init();
+  engine.loopVol.gain.value = settings.get('loopVolume');
+  startTicker(() => {
+    const now = engine.now;
+    transport.tick(now);
+    looper.tick(now);
+  });
+  audioReady = true;
+  updateLatency();
+  if (savedSession) {
+    await looper.restore(savedSession);
+    savedSession = null;
+  }
+  syncTransport();
+  render();
+}
+
+async function enableInput() {
+  await ensureAudio();
+  try {
+    await input.enable(FEATURES.inputSelection ? settings.get('input.deviceId') : '');
+  } catch (err) {
+    if (err.name === 'NotAllowedError') {
+      throw new Error('Microphone access was blocked. Allow it from the icon in the address bar, then try again.');
+    }
+    throw err;
+  }
+  capture.setChannelMode(FEATURES.inputSelection ? settings.get('input.channel') : 'mix');
+  input.setGain(settings.get('input.gain'));
+  input.setMonitor(FEATURES.monitoring && settings.get('input.monitor'));
+  updateLatency();
+  await refreshDevices();
+  renderInput();
+}
+input.onEnded = () => {
+  showStatus('Input device disconnected.', true);
+  renderInput();
+};
+
+function updateLatency() {
+  const manual = settings.get('latencyMs');
+  const auto = engine.outputLatency + (input.inputLatency || 0);
+  looper.latency = manual != null ? manual / 1000 : auto;
+  const el = $('#latencyInput');
+  if (document.activeElement !== el) el.value = Math.round(looper.latency * 1000);
+  $('#latencyHint').textContent =
+    manual != null
+      ? 'Using your calibrated/manual value. If overdubs land late, increase it; early, decrease it.'
+      : `Automatic estimate from the browser${audioReady ? '' : ' (updates when audio starts)'}. Calibrate for tighter overdubs.`;
+}
+
+/** When nothing is recorded, the clock only runs if the metronome is on. */
+function syncTransport() {
+  if (!audioReady || looper.state !== 'empty') return;
+  const want = settings.get('metronome.enabled');
+  if (want && !transport.running) transport.start(engine.now + 0.05, 0);
+  else if (!want && transport.running) transport.stop();
+}
+
+// ---------------------------------------------------------------- actions
+let statusTimer = null;
+function showStatus(msg, isError = false) {
+  const el = $('#status');
+  el.textContent = msg;
+  el.classList.toggle('error', isError);
+  clearTimeout(statusTimer);
+  if (msg) statusTimer = setTimeout(() => (el.textContent = ''), isError ? 8000 : 4000);
+}
+
+async function guarded(fn) {
+  try {
+    await fn();
+  } catch (err) {
+    console.error(err);
+    showStatus(err.message || String(err), true);
+  }
+}
+
+const doTap = () =>
+  guarded(async () => {
+    await ensureAudio();
+    if ((looper.state === 'empty' || looper.state === 'playing') && !input.active) await enableInput();
+    looper.tap();
+  });
+
+const doStop = () => guarded(async () => looper.stop());
+const doUndo = () => {
+  if (!looper.undo()) showStatus('Nothing to undo. The base loop is removed with Clear.');
+};
+const doRedo = () => {
+  if (!looper.redo()) showStatus('Nothing to redo.');
+};
+function doClear() {
+  if (looper.state === 'empty') return;
+  looper.clear();
+  showStatus('Loop cleared.');
+}
+
+/** Undo what the first press of a double-tap / hold did (taps fire on press, like a pedal). */
+function revertTap(prev) {
+  const s = looper.state;
+  if (prev === 'playing' && s === 'overdubbing') looper.cancelOverdub();
+  else if (prev === 'empty' && (s === 'armed' || s === 'recording')) looper.cancelRecording();
+  else if (prev === 'stopped' && s === 'playing') looper.stop();
+}
+
+let pedalPrev = null;
+const pedal = new PedalGesture({
+  onTap: () => {
+    pedalPrev = looper.state;
+    doTap();
+  },
+  onDoubleTap: () => {
+    revertTap(pedalPrev);
+    doStop();
+  },
+  onHold: () => {
+    revertTap(pedalPrev);
+    looper.undoRedoToggle();
+    showStatus(looper.lastHold === 'redo' ? 'Redo: layer restored.' : looper.lastHold === 'undo' ? 'Undo: last layer removed.' : 'Nothing to undo.');
+  },
+  onDoubleHold: doClear,
+  onProgress: (kind, p) => setHoldRing(kind, p),
+});
+
+const clearHold = new HoldGesture({
+  ms: 1000,
+  onFire: doClear,
+  onProgress: (p) => ($('#clearFill').style.transform = `scaleX(${p})`),
+});
+
+function setHoldRing(kind, p) {
+  const ring = $('#holdRing');
+  const show = kind && p > 0.12; // don't flash on normal taps
+  ring.style.strokeDashoffset = 540.4 * (1 - (show ? p : 0));
+  ring.style.stroke = kind === 'clear' ? 'var(--rec)' : 'var(--text)';
+}
+
+function setBpm(v) {
+  if (transport.locked) return;
+  v = clamp(Math.round(v), 40, 240);
+  settings.set('bpm', v);
+  transport.setTempo(v);
+  render();
+}
+
+let taps = [];
+function tapTempo() {
+  if (transport.locked) return;
+  const t = performance.now();
+  taps = taps.filter((x) => t - x < 2500).slice(-4);
+  taps.push(t);
+  if (taps.length >= 2) setBpm(60000 / ((taps.at(-1) - taps[0]) / (taps.length - 1)));
+}
+
+function toggleMetronome(on = !settings.get('metronome.enabled')) {
+  settings.set('metronome.enabled', on);
+  guarded(async () => {
+    await ensureAudio();
+    syncTransport();
+  });
+  render();
+}
+
+// ---------------------------------------------------------------- controls: pointer
+bindPointer($('#pedal'), pedal);
+bindPointer($('#clearBtn'), clearHold);
+$('#recBtn').addEventListener('click', doTap);
+$('#stopBtn').addEventListener('click', doStop);
+$('#undoBtn').addEventListener('click', doUndo);
+$('#redoBtn').addEventListener('click', doRedo);
+$('#helpBtn').addEventListener('click', () => $('#help').showModal());
+
+// ---------------------------------------------------------------- controls: keyboard
+const isTyping = (e) => e.target.closest?.('input, select, textarea');
+window.addEventListener('keydown', (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e)) return;
+  const k = e.key.toLowerCase();
+  if (e.key === ' ') e.preventDefault();
+  if (e.repeat) return;
+  switch (k) {
+    case ' ':
+      pedal.down();
+      break;
+    case 'r':
+      doTap();
+      break;
+    case 's':
+      doStop();
+      break;
+    case 'z':
+      e.shiftKey ? doRedo() : doUndo();
+      break;
+    case 'y':
+      doRedo();
+      break;
+    case 'c':
+      clearHold.down();
+      break;
+    case 'm':
+      toggleMetronome();
+      break;
+    case 't':
+      tapTempo();
+      break;
+    case 'arrowup':
+      e.preventDefault();
+      setBpm(settings.get('bpm') + 1);
+      break;
+    case 'arrowdown':
+      e.preventDefault();
+      setBpm(settings.get('bpm') - 1);
+      break;
+    case '?':
+      $('#help').showModal();
+      break;
+  }
+});
+window.addEventListener('keyup', (e) => {
+  if (e.key === ' ') {
+    e.preventDefault();
+    pedal.up();
+  }
+  if (e.key.toLowerCase() === 'c') clearHold.up();
+});
+window.addEventListener('blur', () => {
+  pedal.up();
+  clearHold.up();
+});
+
+// ---------------------------------------------------------------- controls: MIDI
+const midi = new Midi(settings, (action, down) => {
+  switch (action) {
+    case 'pedal':
+      down ? pedal.down() : pedal.up();
+      break;
+    case 'clear':
+      down ? clearHold.down() : clearHold.up();
+      break;
+    default:
+      if (!down) return;
+      ({ record: doTap, stop: doStop, undo: doUndo, redo: doRedo, metronome: () => toggleMetronome(), tapTempo })[action]?.();
+  }
+});
+midi.onChange = renderMidi;
+let midiDotTimer = null;
+midi.onMessage = () => {
+  const dot = $('#midiDot');
+  dot.classList.add('on');
+  clearTimeout(midiDotTimer);
+  midiDotTimer = setTimeout(() => dot.classList.remove('on'), 80);
+};
+$('#midiConnect').addEventListener('click', () =>
+  guarded(async () => {
+    if (!midi.supported) throw new Error('This browser has no Web MIDI support. Use Chrome or Edge.');
+    await midi.init();
+    renderMidi();
+  }),
+);
+
+function renderMidi() {
+  const status = $('#midiStatus');
+  if (!midi.supported) status.textContent = 'Web MIDI is not available in this browser (use Chrome).';
+  else if (!midi.access) status.textContent = 'Connect to use a MIDI keyboard or foot controller. A sustain pedal on your keyboard works as the looper pedal.';
+  else {
+    const names = midi.inputNames;
+    status.textContent = names.length ? `Connected: ${names.join(', ')}` : 'No MIDI devices found. Plug one in; it will appear automatically.';
+  }
+  $('#midiConnect').hidden = !!midi.access;
+  const map = settings.get('midi.map') || {};
+  const table = $('#midiMap');
+  table.innerHTML = '';
+  for (const [action, label] of Object.entries(MIDI_ACTIONS)) {
+    const tr = document.createElement('tr');
+    const learning = midi.learning === action;
+    tr.innerHTML = `<td>${label}</td><td>${learning ? 'press a key or pedal…' : describeBinding(map[action])}</td><td></td>`;
+    const learn = document.createElement('button');
+    learn.className = 'small' + (learning ? ' learning' : '');
+    learn.textContent = learning ? 'Cancel' : 'Learn';
+    learn.disabled = !midi.access;
+    learn.onclick = () => midi.learn(action);
+    tr.lastChild.append(learn);
+    if (map[action]) {
+      const x = document.createElement('button');
+      x.className = 'small';
+      x.textContent = '×';
+      x.title = 'Remove';
+      x.style.marginLeft = '4px';
+      x.onclick = () => midi.unbind(action);
+      tr.lastChild.append(x);
+    }
+    table.append(tr);
+  }
+}
+
+// ---------------------------------------------------------------- settings UI
+function bindSeg(el, path, cast = String) {
+  el.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b || b.disabled) return;
+    settings.set(path, cast(b.dataset.value));
+    render();
+  });
+}
+bindSeg($('#modeSeg'), 'mode');
+bindSeg($('#barsSeg'), 'bars', Number);
+
+const sigSelect = $('#sigSelect');
+for (const name of Object.keys(SIGNATURES)) sigSelect.add(new Option(name, name));
+sigSelect.addEventListener('change', () => {
+  settings.set('sig', sigSelect.value);
+  transport.setSignature(sigSelect.value);
+  render();
+});
+
+$('#bpmInput').addEventListener('change', (e) => setBpm(Number(e.target.value) || 100));
+$('#bpmDown').addEventListener('click', () => setBpm(settings.get('bpm') - 1));
+$('#bpmUp').addEventListener('click', () => setBpm(settings.get('bpm') + 1));
+$('#tapBtn').addEventListener('click', tapTempo);
+$('#countInSelect').addEventListener('change', (e) => settings.set('countIn', Number(e.target.value)));
+
+const soundSelect = $('#soundSelect');
+for (const [k, v] of Object.entries(SOUNDS)) soundSelect.add(new Option(v, k));
+soundSelect.addEventListener('change', () => {
+  settings.set('metronome.sound', soundSelect.value);
+  guarded(async () => {
+    await ensureAudio();
+    metronome.preview(soundSelect.value);
+  });
+});
+$('#previewBtn').addEventListener('click', () =>
+  guarded(async () => {
+    await ensureAudio();
+    metronome.preview(soundSelect.value);
+  }),
+);
+$('#metroToggle').addEventListener('change', (e) => toggleMetronome(e.target.checked));
+$('#metroVol').addEventListener('input', (e) => {
+  settings.set('metronome.volume', Number(e.target.value));
+  metronome.setVolume(Number(e.target.value));
+});
+$('#duringPlay').addEventListener('change', (e) => settings.set('metronome.duringPlayback', e.target.checked));
+
+// Input
+$('#inputEnable').addEventListener('click', () => guarded(enableInput));
+$('#deviceSelect').addEventListener('change', (e) => {
+  settings.set('input.deviceId', e.target.value);
+  if (input.active) guarded(enableInput);
+});
+$('#channelSelect').addEventListener('change', (e) => {
+  settings.set('input.channel', e.target.value);
+  capture.setChannelMode(e.target.value);
+});
+$('#inputGain').addEventListener('input', (e) => {
+  settings.set('input.gain', Number(e.target.value));
+  input.setGain(Number(e.target.value));
+});
+$('#monitorToggle').addEventListener('change', (e) => {
+  settings.set('input.monitor', e.target.checked);
+  input.setMonitor(e.target.checked);
+});
+$('#latencyInput').addEventListener('change', (e) => {
+  const v = Number(e.target.value);
+  settings.set('latencyMs', Number.isFinite(v) ? clamp(v, 0, 500) : null);
+  updateLatency();
+});
+$('#latencyAuto').addEventListener('click', () => {
+  settings.set('latencyMs', null);
+  updateLatency();
+});
+$('#calibrateBtn').addEventListener('click', () =>
+  guarded(async () => {
+    if (looper.isPlaying || looper.state === 'recording') throw new Error('Stop the loop before calibrating.');
+    if (!input.active) await enableInput();
+    const btn = $('#calibrateBtn');
+    btn.disabled = true;
+    btn.textContent = 'Listening…';
+    const wasMonitoring = FEATURES.monitoring && settings.get('input.monitor');
+    input.setMonitor(false);
+    try {
+      showStatus('Calibrating: keep quiet for a few seconds while the app plays test clicks.');
+      const r = await calibrate(engine, capture);
+      settings.set('latencyMs', Math.round(r.latency * 1000));
+      updateLatency();
+      showStatus(`Calibrated: ${Math.round(r.latency * 1000)} ms round-trip latency.`);
+    } finally {
+      input.setMonitor(wasMonitoring);
+      btn.disabled = false;
+      btn.textContent = 'Calibrate';
+    }
+  }),
+);
+
+async function refreshDevices() {
+  if (!FEATURES.inputSelection) return;
+  const sel = $('#deviceSelect');
+  const devices = await input.listDevices();
+  const current = input.deviceId || settings.get('input.deviceId');
+  sel.innerHTML = '';
+  sel.add(new Option('Default input', ''));
+  devices
+    .filter((d) => d.deviceId && d.deviceId !== 'default' && d.deviceId !== 'communications')
+    .forEach((d, i) => sel.add(new Option(d.label || `Input ${i + 1}`, d.deviceId)));
+  sel.value = [...sel.options].some((o) => o.value === current) ? current : '';
+}
+navigator.mediaDevices?.addEventListener?.('devicechange', () => input.active && refreshDevices());
+
+function renderInput() {
+  $('#inputStatus').textContent = input.active ? input.label || 'Microphone' : 'Not enabled';
+  $('#inputEnable').hidden = input.active;
+  $('#channelSelect').disabled = input.active && input.channelCount < 2;
+}
+
+// Layers
+$('#loopVol').addEventListener('input', (e) => {
+  settings.set('loopVolume', Number(e.target.value));
+  if (audioReady) engine.loopVol.gain.setTargetAtTime(Number(e.target.value), engine.now, 0.01);
+});
+$('#exportBtn').addEventListener('click', () => {
+  const layers = looper.layers.filter((l) => !l.pending);
+  if (!layers.length) return showStatus('Record a loop first.');
+  const blob = encodeWav(mixLayers(layers, looper.LF), engine.sampleRate);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `soundnoise-${looper.bars}bars-${Math.round(transport.bpm)}bpm.wav`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+});
+
+function renderLayers() {
+  const ul = $('#layerList');
+  ul.innerHTML = '';
+  if (!looper.layers.length) {
+    ul.innerHTML = '<li class="empty">No layers yet.</li>';
+  }
+  looper.layers.forEach((layer) => {
+    const li = document.createElement('li');
+    li.className = (layer.pending ? 'pending ' : '') + (layer.muted ? 'muted-layer' : '');
+    const name = document.createElement('span');
+    name.className = 'name';
+    name.textContent = layer.name + (layer.pending ? (looper.overdub?.layer === layer ? ' · recording' : ' · finishing') : '');
+    const vol = document.createElement('input');
+    vol.type = 'range';
+    vol.min = 0;
+    vol.max = 1.5;
+    vol.step = 0.01;
+    vol.value = layer.volume;
+    vol.oninput = () => looper.setLayerVolume(layer, Number(vol.value));
+    const mute = document.createElement('button');
+    mute.className = 'small';
+    mute.textContent = layer.muted ? 'Unmute' : 'Mute';
+    mute.onclick = () => looper.setLayerMuted(layer, !layer.muted);
+    li.append(name, vol, mute);
+    ul.append(li);
+  });
+  if (looper.redoStack.length) {
+    const li = document.createElement('li');
+    li.className = 'empty';
+    li.textContent = `${looper.redoStack.length} undone layer${looper.redoStack.length > 1 ? 's' : ''} (Redo to restore)`;
+    ul.append(li);
+  }
+}
+
+// ---------------------------------------------------------------- render
+const PEDAL_TEXT = {
+  empty: ['REC', 'tap to record'],
+  armed: ['READY', 'recording starts on beat one'],
+  recording: ['REC', 'tap to close the loop'],
+  playing: ['PLAY', 'tap to overdub'],
+  overdubbing: ['DUB', 'tap to stop overdubbing'],
+  stopped: ['STOP', 'tap to play'],
+};
+const REC_BTN = { empty: 'Rec', armed: 'Cancel', recording: 'Close loop', playing: 'Overdub', overdubbing: 'Play', stopped: 'Play' };
+
+function render() {
+  const s = looper.state;
+  const mode = settings.get('mode');
+  const pedalEl = $('#pedal');
+  pedalEl.dataset.state = savedSession && s === 'empty' ? 'stopped' : s;
+  let [label, sub] = PEDAL_TEXT[pedalEl.dataset.state];
+  if (s === 'recording' && mode === 'bar') sub = `auto-closes after ${looper.take?.bars ?? settings.get('bars')} bars · tap to close early`;
+  if (s === 'recording' && mode === 'free') sub = 'tap at the end of your phrase';
+  if (savedSession && s === 'empty') sub = 'saved loop · tap to play';
+  $('#pedalLabel').textContent = label;
+  $('#pedalSub').textContent = sub;
+  $('#recBtnText').textContent = REC_BTN[s];
+
+  $('#stopBtn').disabled = !['armed', 'recording', 'playing', 'overdubbing'].includes(s);
+  $('#undoBtn').disabled = !(looper.overdub || looper.layers.length > 1);
+  $('#redoBtn').disabled = !looper.redoStack.length;
+  $('#clearBtn').disabled = s === 'empty';
+
+  const locked = looper.hasLoop || s === 'armed' || s === 'recording' || !!savedSession;
+  for (const el of document.querySelectorAll('#modeSeg button, #barsSeg button, #sigSelect, #bpmInput, #bpmDown, #bpmUp, #tapBtn, #countInSelect')) {
+    el.disabled = locked;
+  }
+  $('#lockHint').hidden = !(looper.hasLoop || savedSession);
+  for (const b of $('#modeSeg').children) b.classList.toggle('active', b.dataset.value === mode);
+  const bars = looper.hasLoop ? looper.bars : settings.get('bars');
+  for (const b of $('#barsSeg').children) b.classList.toggle('active', Number(b.dataset.value) === bars);
+  $('#barsRow').hidden = mode === 'free' && !looper.hasLoop;
+  $('#countInRow').hidden = mode === 'free';
+  $('#modeHint').textContent =
+    mode === 'bar'
+      ? 'Recording starts on beat one (after the count-in) and closes itself when the bars are full.'
+      : 'Recording starts the instant you tap; tap again to end. The tempo adjusts so the loop is a whole number of bars.';
+  sigSelect.value = looper.hasLoop ? transport.sigName : settings.get('sig');
+  const bpm = transport.locked ? transport.bpm : settings.get('bpm');
+  if (document.activeElement !== $('#bpmInput')) $('#bpmInput').value = transport.locked ? bpm.toFixed(1).replace(/\.0$/, '') : bpm;
+  $('#tempoReadout').textContent = `${transport.locked ? bpm.toFixed(1).replace(/\.0$/, '') : bpm} BPM · ${sigSelect.value}`;
+  $('#countInSelect').value = settings.get('countIn');
+
+  const m = settings.get('metronome');
+  $('#metroToggle').checked = m.enabled;
+  soundSelect.value = m.sound;
+  $('#metroVol').value = m.volume;
+  $('#duringPlay').checked = m.duringPlayback;
+
+  $('#channelSelect').value = settings.get('input.channel');
+  $('#inputGain').value = settings.get('input.gain');
+  $('#monitorToggle').checked = settings.get('input.monitor');
+  $('#loopVol').value = settings.get('loopVolume');
+  $('#exportBtn').disabled = !looper.hasLoop;
+}
+
+// ---------------------------------------------------------------- animation frame
+let beatsSig = null;
+function draw() {
+  requestAnimationFrame(draw);
+  // What the listener is hearing right now.
+  const now = audioReady ? engine.now - engine.outputLatency : 0;
+  const s = looper.state;
+
+  // Beat dots
+  const sig = transport.sig;
+  const beatsEl = $('#beats');
+  if (beatsSig !== sig) {
+    beatsSig = sig;
+    beatsEl.innerHTML = '';
+    for (let i = 0; i < sig.beats; i++) {
+      const d = document.createElement('span');
+      d.className = 'beat' + (sig.groups.includes(i) && i > 0 ? ' group' : '');
+      beatsEl.append(d);
+    }
+  }
+  let lit = -1;
+  let beatIdx = 0;
+  if (audioReady && transport.running && now >= transport.T0 - transport.barLen * 4) {
+    beatIdx = Math.floor(transport.beatAt(now));
+    if (transport.beatAt(now) - beatIdx < 0.5) lit = mod(beatIdx, sig.beats);
+  }
+  [...beatsEl.children].forEach((d, i) => {
+    d.classList.toggle('on', i === lit);
+    d.classList.toggle('down', i === 0);
+  });
+  beatsEl.classList.toggle('countin', s === 'armed');
+
+  // Progress ring + bar readout
+  let p = 0;
+  let readout = '—';
+  if (audioReady) {
+    const take = looper.take;
+    if ((s === 'playing' || s === 'overdubbing') && looper.hasLoop) {
+      p = looper.positionAt(now);
+      readout = `Bar ${Math.min(looper.bars, Math.floor(p * looper.bars) + 1)} / ${looper.bars}`;
+    } else if (s === 'recording' && take) {
+      const el = now - take.S;
+      if (take.E != null) {
+        p = clamp(el / (take.E - take.S), 0, 1);
+        readout = `Rec bar ${Math.min(take.bars, Math.floor(el / transport.barLen) + 1)} / ${take.bars}`;
+      } else {
+        p = mod(el / transport.barLen, 1);
+        readout = `Rec · ${(el / transport.barLen).toFixed(1)} bars`;
+      }
+    } else if (s === 'armed' && take) {
+      const barsLeft = Math.ceil((take.S - now) / transport.barLen);
+      readout = barsLeft > 0 ? `Count-in · ${Math.max(1, Math.ceil(-transport.beatAt(now)))}` : 'Starting…';
+    } else if (looper.hasLoop) {
+      readout = `${looper.bars} bar${looper.bars > 1 ? 's' : ''} · ${looper.layers.length} layer${looper.layers.length > 1 ? 's' : ''}`;
+    }
+  } else if (savedSession) {
+    readout = `Saved: ${savedSession.bars} bars · ${savedSession.layers.length} layers`;
+  }
+  $('#progressRing').style.strokeDashoffset = 590.6 * (1 - p);
+  $('#barReadout').textContent = readout;
+
+  // Input meter
+  $('#meterFill').style.width = `${Math.min(100, Math.sqrt(capture.level) * 100)}%`;
+  capture.level *= 0.92;
+}
+
+// ---------------------------------------------------------------- persistence
+let saveTimer = null;
+looper.addEventListener('saved-state-changed', () => {
+  if (!FEATURES.persistence) return;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    const data = looper.serialize();
+    (data ? storage.saveSession(data) : storage.clearSession()).catch((e) => console.warn('save failed', e));
+  }, 400);
+});
+
+looper.addEventListener('change', () => {
+  syncTransport();
+  render();
+});
+looper.addEventListener('layers', () => {
+  renderLayers();
+  render();
+});
+
+// ---------------------------------------------------------------- boot
+document.querySelectorAll('[data-feature]').forEach((el) => (el.hidden = !FEATURES[el.dataset.feature]));
+$('#edition').textContent = EDITION === 'full' ? 'full' : 'base';
+
+(async () => {
+  if (FEATURES.persistence) {
+    const s = await storage.loadSession();
+    if (s?.layers?.length) {
+      savedSession = s;
+      showStatus('Your saved loop is ready. Tap the pedal to play it.');
+    }
+  }
+  render();
+  renderLayers();
+  renderInput();
+  renderMidi();
+  updateLatency();
+  // Reconnect MIDI silently if permission was granted before.
+  if (midi.supported && navigator.permissions) {
+    try {
+      const perm = await navigator.permissions.query({ name: 'midi' });
+      if (perm.state === 'granted') await midi.init();
+    } catch {}
+  }
+  renderMidi();
+  requestAnimationFrame(draw);
+})();

@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>soundnoise · looper</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%23f2c14e'/><circle cx='16' cy='16' r='6' fill='%230f1012'/></svg>" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="css/style.css" />
+    <script type="module" src="js/main.js"></script>
+  </head>
+  <body>
+    <header class="top">
+      <div class="brand">sound<span>noise</span></div>
+      <span class="edition" id="edition"></span>
+      <div class="spacer"></div>
+      <span class="midi-dot" id="midiDot" title="MIDI activity"></span>
+      <button id="helpBtn" class="ghost">Shortcuts</button>
+    </header>
+
+    <main class="layout">
+      <section class="stage">
+        <div class="pedal-wrap">
+          <svg class="rings" viewBox="0 0 200 200" aria-hidden="true">
+            <circle class="ring-track" cx="100" cy="100" r="94" />
+            <circle class="ring-progress" id="progressRing" cx="100" cy="100" r="94" />
+            <circle class="ring-hold" id="holdRing" cx="100" cy="100" r="86" />
+          </svg>
+          <button id="pedal" class="pedal" data-state="empty" aria-label="Looper pedal">
+            <span class="pedal-label" id="pedalLabel">REC</span>
+            <span class="pedal-sub" id="pedalSub">tap to record</span>
+          </button>
+        </div>
+
+        <div class="beats" id="beats"></div>
+        <div class="readout">
+          <span id="barReadout">—</span>
+          <span class="sep">·</span>
+          <span id="tempoReadout">100 BPM</span>
+        </div>
+
+        <div class="transport">
+          <button id="recBtn" class="tbtn rec" title="Rec / Play / Overdub (R)"><span class="ico">●</span><span id="recBtnText">Rec</span></button>
+          <button id="stopBtn" class="tbtn" title="Stop (S)"><span class="ico">■</span>Stop</button>
+          <button id="undoBtn" class="tbtn" title="Undo last layer (Z)"><span class="ico">↶</span>Undo</button>
+          <button id="redoBtn" class="tbtn" title="Redo (Shift+Z)"><span class="ico">↷</span>Redo</button>
+          <button id="clearBtn" class="tbtn danger" title="Hold to clear (hold C)"><span class="fill" id="clearFill"></span><span class="ico">✕</span>Hold to clear</button>
+        </div>
+        <p class="status" id="status" role="status"></p>
+      </section>
+
+      <section class="panels">
+        <div class="card" id="loopCard">
+          <h2>Loop</h2>
+          <div class="row">
+            <label>Mode</label>
+            <div class="seg" id="modeSeg">
+              <button data-value="bar">Bar</button>
+              <button data-value="free">Free</button>
+            </div>
+          </div>
+          <p class="hint" id="modeHint"></p>
+          <div class="row" id="barsRow">
+            <label>Bars</label>
+            <div class="seg" id="barsSeg">
+              <button data-value="1">1</button><button data-value="2">2</button><button data-value="4">4</button><button data-value="8">8</button><button data-value="16">16</button>
+            </div>
+          </div>
+          <div class="row">
+            <label for="sigSelect">Time sig</label>
+            <select id="sigSelect"></select>
+          </div>
+          <div class="row">
+            <label for="bpmInput">Tempo</label>
+            <div class="tempo">
+              <button id="bpmDown" class="small">−</button>
+              <input id="bpmInput" type="number" min="40" max="240" step="1" />
+              <button id="bpmUp" class="small">+</button>
+              <button id="tapBtn" class="small">Tap</button>
+            </div>
+          </div>
+          <div class="row" id="countInRow">
+            <label for="countInSelect">Count-in</label>
+            <select id="countInSelect">
+              <option value="0">None</option>
+              <option value="1">1 bar</option>
+              <option value="2">2 bars</option>
+            </select>
+          </div>
+          <p class="hint lock" id="lockHint" hidden>Tempo, bars and time signature are locked to the current loop. Clear to change them.</p>
+        </div>
+
+        <div class="card">
+          <h2>Metronome <label class="switch"><input type="checkbox" id="metroToggle" /><span></span></label></h2>
+          <div class="row">
+            <label for="soundSelect">Sound</label>
+            <div class="inline">
+              <select id="soundSelect"></select>
+              <button id="previewBtn" class="small" title="Preview">▶</button>
+            </div>
+          </div>
+          <div class="row">
+            <label for="metroVol">Volume</label>
+            <input type="range" id="metroVol" min="0" max="1" step="0.01" />
+          </div>
+          <div class="row">
+            <label for="duringPlay">While loop plays</label>
+            <label class="check"><input type="checkbox" id="duringPlay" /> keep clicking</label>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Input</h2>
+          <div class="row">
+            <label>Source</label>
+            <div class="inline grow">
+              <span id="inputStatus" class="muted">Not enabled</span>
+              <button id="inputEnable" class="small">Enable</button>
+            </div>
+          </div>
+          <div class="row" data-feature="inputSelection">
+            <label for="deviceSelect">Device</label>
+            <select id="deviceSelect"><option value="">Default input</option></select>
+          </div>
+          <div class="row" data-feature="inputSelection">
+            <label for="channelSelect">Channel</label>
+            <select id="channelSelect">
+              <option value="mix">Mix (both)</option>
+              <option value="left">Input 1 / Left</option>
+              <option value="right">Input 2 / Right</option>
+            </select>
+          </div>
+          <div class="row">
+            <label for="inputGain">Gain</label>
+            <input type="range" id="inputGain" min="0" max="4" step="0.01" />
+          </div>
+          <div class="row">
+            <label>Level</label>
+            <div class="meter"><div id="meterFill"></div></div>
+          </div>
+          <div class="row" data-feature="monitoring">
+            <label for="monitorToggle">Monitor</label>
+            <label class="check"><input type="checkbox" id="monitorToggle" /> hear input (use headphones)</label>
+          </div>
+          <div class="row">
+            <label for="latencyInput">Latency</label>
+            <div class="inline">
+              <input id="latencyInput" type="number" min="0" max="500" step="1" class="narrow" /> ms
+              <button id="latencyAuto" class="small">Auto</button>
+              <button id="calibrateBtn" class="small">Calibrate</button>
+            </div>
+          </div>
+          <p class="hint" id="latencyHint"></p>
+        </div>
+
+        <div class="card">
+          <h2>Layers</h2>
+          <ul class="layers" id="layerList"></ul>
+          <div class="row">
+            <label for="loopVol">Loop volume</label>
+            <input type="range" id="loopVol" min="0" max="1.5" step="0.01" />
+          </div>
+          <div class="row" data-feature="exportWav">
+            <label></label>
+            <button id="exportBtn" class="small">Download mix (.wav)</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>MIDI</h2>
+          <p class="hint" id="midiStatus">Click “Connect” to use a MIDI keyboard or foot controller.</p>
+          <div class="row"><label></label><button id="midiConnect" class="small">Connect MIDI</button></div>
+          <table class="midi-map" id="midiMap"></table>
+        </div>
+      </section>
+    </main>
+
+    <dialog id="help">
+      <h2>Controls</h2>
+      <table>
+        <tr><th colspan="2">Big pedal (mouse, Space, or MIDI pedal)</th></tr>
+        <tr><td>Tap</td><td>Record → close loop → overdub on/off · Play when stopped</td></tr>
+        <tr><td>Double-tap</td><td>Stop</td></tr>
+        <tr><td>Hold 1.5s</td><td>Undo last overdub (hold again to redo)</td></tr>
+        <tr><td>Double-tap + hold 2s</td><td>Clear everything</td></tr>
+        <tr><th colspan="2">Keyboard</th></tr>
+        <tr><td><kbd>Space</kbd></td><td>Pedal (same gestures as above)</td></tr>
+        <tr><td><kbd>R</kbd></td><td>Rec / Play / Dub (single action, no gestures)</td></tr>
+        <tr><td><kbd>S</kbd></td><td>Stop</td></tr>
+        <tr><td><kbd>Z</kbd> / <kbd>Shift</kbd>+<kbd>Z</kbd></td><td>Undo / Redo</td></tr>
+        <tr><td>Hold <kbd>C</kbd></td><td>Clear</td></tr>
+        <tr><td><kbd>M</kbd></td><td>Metronome on/off</td></tr>
+        <tr><td><kbd>T</kbd></td><td>Tap tempo</td></tr>
+        <tr><td><kbd>↑</kbd> / <kbd>↓</kbd></td><td>Tempo ±1</td></tr>
+      </table>
+      <form method="dialog"><button>Close</button></form>
+    </dialog>
+  </body>
+</html>
