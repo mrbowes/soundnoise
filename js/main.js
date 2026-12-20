@@ -216,11 +216,21 @@ $('#stopBtn').addEventListener('click', doStop);
 $('#undoBtn').addEventListener('click', doUndo);
 $('#redoBtn').addEventListener('click', doRedo);
 $('#helpBtn').addEventListener('click', () => $('#help').showModal());
+$('#guideBtn').addEventListener('click', () => $('#guide').showModal());
+// Table-of-contents links scroll inside the dialog instead of changing the URL.
+$('#guide .guide-toc').addEventListener('click', (e) => {
+  const a = e.target.closest('a');
+  if (!a) return;
+  e.preventDefault();
+  $(a.getAttribute('href'))?.scrollIntoView({ block: 'start' });
+});
+// Keyboard shortcuts stay off while a dialog is open.
+const dialogOpen = () => !!document.querySelector('dialog[open]');
 
 // ---------------------------------------------------------------- controls: keyboard
 const isTyping = (e) => e.target.closest?.('input, select, textarea');
 window.addEventListener('keydown', (e) => {
-  if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e)) return;
+  if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e) || dialogOpen()) return;
   const k = e.key.toLowerCase();
   if (e.key === ' ') e.preventDefault();
   if (e.repeat) return;
@@ -681,4 +691,11 @@ $('#edition').textContent = EDITION === 'full' ? 'full' : 'base';
   }
   renderMidi();
   requestAnimationFrame(draw);
+  // Show the guide automatically on the first visit.
+  try {
+    if (!localStorage.getItem('soundnoise.guideSeen')) {
+      localStorage.setItem('soundnoise.guideSeen', '1');
+      $('#guide').showModal();
+    }
+  } catch {}
 })();

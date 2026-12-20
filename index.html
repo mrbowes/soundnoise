@@ -17,6 +17,7 @@
       <span class="edition" id="edition"></span>
       <div class="spacer"></div>
       <span class="midi-dot" id="midiDot" title="MIDI activity"></span>
+      <button id="guideBtn" class="ghost">How to</button>
       <button id="helpBtn" class="ghost">Shortcuts</button>
     </header>
 
@@ -176,6 +177,94 @@
         </div>
       </section>
     </main>
+
+    <dialog id="guide" class="guide">
+      <div class="guide-head">
+        <h2>How to use soundnoise</h2>
+        <form method="dialog"><button class="ghost" aria-label="Close">✕</button></form>
+      </div>
+      <nav class="guide-toc">
+        <a href="#g-setup">Set up</a><a href="#g-first">First loop</a><a href="#g-layers">Layers</a><a href="#g-stop">Stop &amp; clear</a><a href="#g-modes">Bar vs Free</a><a href="#g-timing">Timing</a><a href="#g-midi">MIDI pedal</a><a href="#g-tips">Tips</a>
+      </nav>
+      <div class="guide-body">
+        <section id="g-setup">
+          <h3><span class="num">1</span> Set up</h3>
+          <ol>
+            <li>Use <b>Chrome</b> on a computer.</li>
+            <li>In the <b>Input</b> panel, click <b>Enable</b> and allow microphone access. Pick your audio interface under <b>Device</b> if you use one, and choose <b>Input 1</b> or <b>Input 2</b> under <b>Channel</b> if your guitar or mic is on only one input.</li>
+            <li>Play something and set <b>Gain</b> so the level meter stays mostly green, touching yellow on loud notes.</li>
+            <li>Use <b>headphones</b> if you turn on <b>Monitor</b>; with speakers the mic picks itself up and howls.</li>
+          </ol>
+        </section>
+
+        <section id="g-first">
+          <h3><span class="num">2</span> Record your first loop</h3>
+          <ol>
+            <li>In <b>Loop</b>, choose how many <b>Bars</b>, the <b>Tempo</b> (or tap it with <b>Tap</b>), and the <b>Time sig</b>.</li>
+            <li>Turn the <b>Metronome</b> on if you want a click to play along to.</li>
+            <li><b>Tap the big pedal</b>. The ring blinks <span class="pill armed">READY</span> during the count-in, then turns <span class="pill rec">REC</span> on beat one.</li>
+            <li>Play your phrase. When the bars are full, the loop closes by itself and starts playing <span class="pill play">PLAY</span>. To end it early, tap again; it closes on the nearest bar line.</li>
+          </ol>
+        </section>
+
+        <section id="g-layers">
+          <h3><span class="num">3</span> Add layers (overdub)</h3>
+          <ol>
+            <li>While the loop plays, <b>tap</b> the pedal. It turns <span class="pill dub">DUB</span>: everything you play is added on top.</li>
+            <li>You can keep dubbing for several passes; you'll hear what you just recorded come around again.</li>
+            <li><b>Tap</b> again to go back to plain playback. Each overdub becomes a new row in <b>Layers</b>, with its own volume and mute.</li>
+            <li>Made a mistake? <b>Press and hold</b> the pedal for about 1.5 seconds (watch the inner ring fill) to remove the last layer. Hold again to bring it back. The <b>Undo</b> and <b>Redo</b> buttons go back several layers.</li>
+          </ol>
+        </section>
+
+        <section id="g-stop">
+          <h3><span class="num">4</span> Stop, play, clear</h3>
+          <ul>
+            <li><b>Double-tap</b> the pedal (or press <b>Stop</b>) to stop. <b>Tap</b> once to play again from the top.</li>
+            <li>To erase everything: <b>double-tap and hold</b> the pedal for 2 seconds (the ring fills red), or hold the <b>Hold to clear</b> button.</li>
+            <li>Your loop is saved in this browser automatically. Close the tab, come back later, tap the pedal, and it plays.</li>
+            <li>Tempo, bars and time signature are locked while a loop exists. Clear to change them.</li>
+            <li><b>Download mix</b> saves all unmuted layers as a WAV file.</li>
+          </ul>
+        </section>
+
+        <section id="g-modes">
+          <h3><span class="num">5</span> Bar mode vs Free mode</h3>
+          <ul>
+            <li><b>Bar mode</b> is like playing to a drummer: you pick the length up front, recording starts exactly on beat one, and the loop is always perfectly in time.</li>
+            <li><b>Free mode</b> is like a classic pedal: recording starts the instant you tap, and the second tap sets the length. The app then works out the tempo so your loop is a whole number of bars, and the metronome lines up with it.</li>
+          </ul>
+        </section>
+
+        <section id="g-timing">
+          <h3><span class="num">6</span> If overdubs sound late</h3>
+          <p>Computers add a small delay between hearing the loop and recording you. The app corrects for it using the <b>Latency</b> value.</p>
+          <ul>
+            <li>For the best result: unplug headphones, turn speakers up a bit, keep the room quiet, and click <b>Calibrate</b>. It plays a few clicks and measures the delay.</li>
+            <li>Or adjust by ear: overdubs land <b>late</b> → raise the number; <b>early</b> → lower it. <b>Auto</b> goes back to the browser's estimate.</li>
+          </ul>
+        </section>
+
+        <section id="g-midi">
+          <h3><span class="num">7</span> Use a MIDI keyboard or foot pedal</h3>
+          <ol>
+            <li>Plug in your keyboard or controller by USB, then click <b>Connect MIDI</b> in the MIDI panel.</li>
+            <li>A <b>sustain pedal</b> plugged into your keyboard works as the looper pedal right away: tap, double-tap and hold all work with your foot.</li>
+            <li>To use a key, pad or other pedal instead, click <b>Learn</b> next to an action, then press it. The dot in the top bar flashes whenever MIDI arrives.</li>
+          </ol>
+        </section>
+
+        <section id="g-tips">
+          <h3><span class="num">8</span> Tips</h3>
+          <ul>
+            <li><b>Space bar</b> works exactly like the pedal. See <b>Shortcuts</b> for the rest.</li>
+            <li>Start simple: a short rhythm part in 2 or 4 bars, then layer bass, chords and melody.</li>
+            <li>Turn off <b>While loop plays: keep clicking</b> once your first layer carries the beat.</li>
+            <li>Try the <b>Kick + snare + hat</b> metronome sound for a groove to play over.</li>
+          </ul>
+        </section>
+      </div>
+    </dialog>
 
     <dialog id="help">
       <h2>Controls</h2>
