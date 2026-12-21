@@ -1,0 +1,331 @@
+/* =====================================================================
+   STUDIO THEME — a vintage recording-studio look.
+   Activated by <html data-theme="studio">. Everything here is scoped to it,
+   except the small toggle-button styles at the top.
+
+   References: brushed-aluminium Teletronix / UREI faceplates, navy Neve &
+   EMI TG panels, rack screws, oak furniture, amber-lit VU meters, red and
+   grey knob caps, illuminated square pushbuttons, glowing LEDs.
+   ===================================================================== */
+
+/* ---------- toggle button (both themes) ---------- */
+.theme-btn { display: inline-flex; align-items: center; gap: 6px; }
+.theme-led { width: 7px; height: 7px; border-radius: 50%; background: #3a3a3a; box-shadow: inset 0 1px 1px #000; }
+.theme-btn[aria-pressed='true'] .theme-led { background: #ffb347; box-shadow: 0 0 6px 1px #ffb347aa; }
+
+/* ---------- palette ---------- */
+html[data-theme='studio'] {
+  --bg: #15100c;
+  --panel: #1e2944; /* Neve navy */
+  --panel-2: #111726;
+  --line: #36425f;
+  --text: #ece8dc;
+  --muted: #9ea6b9;
+  --accent: #ffb347; /* amber lamp */
+  --rec: #ff4a3d;
+  --play: #45d16f;
+  --dub: #ff9a2e;
+  --stop: #7fb2ff;
+  --armed: #ffcf4a;
+  --engrave: 'Oswald', 'Arial Narrow', sans-serif;
+  --screw: radial-gradient(circle, #f2f2ee 0 1.6px, #9a9a94 2.2px, #55554f 3.6px, #2a2a27 4.4px, transparent 5px);
+  --screws: var(--screw) left 8px top 8px / 12px 12px no-repeat, var(--screw) right 8px top 8px / 12px 12px no-repeat,
+    var(--screw) left 8px bottom 8px / 12px 12px no-repeat, var(--screw) right 8px bottom 8px / 12px 12px no-repeat;
+}
+
+html[data-theme='studio'] body {
+  background:
+    radial-gradient(ellipse 90% 50% at 50% -10%, #6b3d1a55, transparent 70%),
+    radial-gradient(ellipse 60% 40% at 85% 110%, #ff9a2e14, transparent 70%),
+    linear-gradient(#1a130e, #100c09);
+  background-attachment: fixed;
+}
+
+/* ---------- header: oak furniture with engraved lettering ---------- */
+html[data-theme='studio'] .top {
+  background:
+    repeating-linear-gradient(92deg, #0000 0 7px, #00000010 7px 9px, #0000 9px 23px, #ffffff0c 23px 24px),
+    repeating-linear-gradient(88deg, #0000 0 41px, #5a3a1a18 41px 44px),
+    linear-gradient(180deg, #d6a66a, #b98448 60%, #a3713a);
+  border-bottom: 3px solid #5c3d1f;
+  box-shadow: 0 6px 18px #0009;
+}
+html[data-theme='studio'] .brand {
+  font-family: var(--engrave);
+  font-weight: 700;
+  font-size: 22px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: #3b2410;
+  text-shadow: 0 1px 0 #f0cd9a, 0 -1px 0 #2a170866;
+}
+html[data-theme='studio'] .brand span { color: #6e1f10; }
+html[data-theme='studio'] .edition { color: #3b2410; border-color: #7a5328; background: #e8c48f55; }
+html[data-theme='studio'] .version { color: #4a3018; opacity: 1; }
+html[data-theme='studio'] .top .ghost {
+  color: #3b2410;
+  border-color: #7a5328;
+  background: #f0d3a333;
+  font-family: var(--engrave);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+html[data-theme='studio'] .top .ghost:hover { background: #f0d3a366; }
+html[data-theme='studio'] .midi-dot { background: #4a1a12; box-shadow: inset 0 1px 1px #000a; }
+html[data-theme='studio'] .midi-dot.on { background: #ff4a3d; box-shadow: 0 0 8px 2px #ff4a3d99; }
+
+/* ---------- rack units (settings cards) ---------- */
+html[data-theme='studio'] .card {
+  position: relative;
+  border-radius: 3px;
+  padding: 16px 30px;
+  border: 1px solid #0b0f1a;
+  background: var(--screws), linear-gradient(180deg, #24304f, #1b2540 55%, #172036);
+  box-shadow: 0 2px 0 #ffffff14 inset, 0 -2px 0 #0006 inset, 0 8px 18px #0008;
+}
+/* Brushed-aluminium faceplates (Teletronix / UREI) on alternating units */
+html[data-theme='studio'] .panels .card:nth-child(odd) {
+  --text: #1d1d1b;
+  --muted: #45443f;
+  --line: #8f8e86;
+  --panel-2: #1a1a19;
+  color: var(--text);
+  border-color: #6d6c66;
+  background:
+    var(--screws),
+    repeating-linear-gradient(90deg, #ffffff10 0 1px, #0000 1px 3px, #00000008 3px 4px),
+    linear-gradient(180deg, #d9d8d2, #bdbcb5 50%, #a9a8a1);
+  box-shadow: 0 1px 0 #fff8 inset, 0 -2px 0 #0003 inset, 0 8px 18px #0009;
+}
+html[data-theme='studio'] .panels .card:nth-child(odd) .hint.lock { color: #8a2a12; }
+html[data-theme='studio'] .panels .card:nth-child(odd) .muted { color: var(--muted); }
+
+/* Engraved panel legends */
+html[data-theme='studio'] .card h2,
+html[data-theme='studio'] .row > label,
+html[data-theme='studio'] .ed-row > label {
+  font-family: var(--engrave);
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+}
+html[data-theme='studio'] .card h2 { font-size: 15px; font-weight: 600; color: var(--text); letter-spacing: 2px; }
+html[data-theme='studio'] .row > label { font-size: 12px; color: var(--text); opacity: 0.85; }
+html[data-theme='studio'] .panels .card:nth-child(odd) h2 { color: #8a1c14; } /* red Teletronix script */
+
+/* Recessed windows for values */
+html[data-theme='studio'] select,
+html[data-theme='studio'] input[type='number'] {
+  background: linear-gradient(#0c0c0b, #1b1b19);
+  color: #ffcf7a;
+  border: 1px solid #000;
+  border-radius: 2px;
+  box-shadow: inset 0 2px 4px #000c, 0 1px 0 #ffffff22;
+  font-family: var(--mono);
+}
+
+/* ---------- illuminated square pushbuttons ---------- */
+html[data-theme='studio'] button.small,
+html[data-theme='studio'] .seg button,
+html[data-theme='studio'] .tbtn,
+html[data-theme='studio'] dialog button {
+  background: linear-gradient(180deg, #f1efe8, #cfccc2);
+  color: #1d1c19;
+  border: 1px solid #6f6c63;
+  border-radius: 3px;
+  box-shadow: 0 2px 0 #4c4a43, 0 3px 6px #0006, inset 0 1px 0 #fff;
+  font-family: var(--engrave);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  font-size: 13px;
+}
+html[data-theme='studio'] button.small:active:not(:disabled),
+html[data-theme='studio'] .seg button:active:not(:disabled),
+html[data-theme='studio'] .tbtn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 0 0 #4c4a43, 0 1px 2px #0006, inset 0 1px 2px #0003;
+}
+html[data-theme='studio'] .tbtn:hover:not(:disabled),
+html[data-theme='studio'] button.small:hover:not(:disabled) { background: linear-gradient(180deg, #fbfaf5, #dad7ce); border-color: #6f6c63; }
+html[data-theme='studio'] .tbtn .ico { color: #3a3934; }
+html[data-theme='studio'] .tbtn.rec .ico { color: #d0261b; text-shadow: 0 0 6px #ff4a3d; }
+html[data-theme='studio'] .tbtn:disabled { opacity: 0.55; }
+
+/* Lit state: amber lamp behind the cap */
+html[data-theme='studio'] .seg { border: 0; gap: 4px; background: none; overflow: visible; }
+html[data-theme='studio'] .seg button { border-right: 1px solid #6f6c63; }
+html[data-theme='studio'] .seg button.active,
+html[data-theme='studio'] .ed-toggles button.on,
+html[data-theme='studio'] .midi-map button.learning {
+  background: radial-gradient(ellipse at 50% 40%, #fff3c4, #ffc04a 55%, #e08a12);
+  border-color: #8a5a10;
+  color: #3a2200;
+  box-shadow: 0 2px 0 #6b4510, 0 0 14px #ffb34788, inset 0 1px 0 #fff8;
+}
+
+/* Download = red cap; Clear = darker utility key */
+html[data-theme='studio'] .tbtn.save {
+  background: radial-gradient(ellipse at 50% 30%, #ff6b5a, #c8261b 60%, #9c1810);
+  border-color: #5e0e08;
+  color: #fff;
+  box-shadow: 0 2px 0 #5e0e08, 0 3px 8px #0008, inset 0 1px 0 #ffffff55;
+}
+html[data-theme='studio'] .tbtn.save .ico { color: #fff; text-shadow: none; }
+html[data-theme='studio'] .tbtn.save:hover:not(:disabled) { background: radial-gradient(ellipse at 50% 30%, #ff806f, #d42d21 60%, #a51a12); }
+html[data-theme='studio'] .tbtn.danger { background: linear-gradient(180deg, #8d8a82, #6b6861); color: #f4f2ec; border-color: #3d3b36; }
+html[data-theme='studio'] .tbtn.danger .ico { color: #f4f2ec; }
+html[data-theme='studio'] .tbtn .fill { background: #ff4a3d66; }
+
+/* ---------- knob-cap sliders ---------- */
+html[data-theme='studio'] input[type='range'] { -webkit-appearance: none; appearance: none; height: 22px; background: transparent; }
+html[data-theme='studio'] input[type='range']::-webkit-slider-runnable-track {
+  height: 6px; border-radius: 3px; background: linear-gradient(#050505, #2a2a28); box-shadow: inset 0 1px 2px #000, 0 1px 0 #ffffff26;
+}
+html[data-theme='studio'] input[type='range']::-moz-range-track { height: 6px; border-radius: 3px; background: #111; }
+html[data-theme='studio'] input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 20px; height: 20px; margin-top: -7px; border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, #ff7a6a, #c3231a 55%, #7e100b);
+  border: 1px solid #3d0806;
+  box-shadow: 0 2px 4px #000a, inset 0 1px 0 #ffffff66;
+}
+html[data-theme='studio'] input[type='range']::-moz-range-thumb {
+  width: 18px; height: 18px; border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, #ff7a6a, #c3231a 55%, #7e100b); border: 1px solid #3d0806;
+}
+/* Grey caps for pan & gain, like the TG12345 lower row */
+html[data-theme='studio'] .ed-pan::-webkit-slider-thumb,
+html[data-theme='studio'] #inputGain::-webkit-slider-thumb {
+  background: radial-gradient(circle at 50% 35%, #b9c3cc, #6c7a86 55%, #3e4851);
+  border-color: #1e252b;
+}
+
+/* Metal bat toggle (metronome on/off) */
+html[data-theme='studio'] .switch span { background: linear-gradient(#101010, #2b2b29); border-color: #000; box-shadow: inset 0 2px 3px #000; }
+html[data-theme='studio'] .switch span::after { background: radial-gradient(circle at 40% 35%, #fff, #a9a9a3 60%, #5d5d58); }
+html[data-theme='studio'] .switch input:checked + span { background: linear-gradient(#5a3300, #8a5200); border-color: #000; box-shadow: inset 0 2px 3px #000, 0 0 10px #ffb34766; }
+html[data-theme='studio'] .switch input:checked + span::after { background: radial-gradient(circle at 40% 35%, #fff, #c9c9c3 60%, #6d6d68); }
+html[data-theme='studio'] .check input { accent-color: #c3231a; }
+
+/* ---------- the pedal: amber-lit VU face in a brass bezel ---------- */
+html[data-theme='studio'] .pedal {
+  border: 6px solid #6b4a1c;
+  background:
+    radial-gradient(circle at 50% 120%, #0000 55%, #3b250a22 70%),
+    radial-gradient(circle at 50% 35%, #fff4cf, #f6dc95 45%, #e3b75a 80%, #c8963c);
+  box-shadow:
+    0 0 0 3px #c9a456,
+    0 0 0 5px #3b2a10,
+    0 14px 34px #000c,
+    inset 0 0 30px #a0640f66,
+    0 0 60px -10px #ffb34766;
+}
+html[data-theme='studio'] .pedal::before {
+  /* VU scale: tick marks across the top arc */
+  content: '';
+  position: absolute;
+  inset: 9%;
+  border-radius: 50%;
+  background: repeating-conic-gradient(from -64deg, #3b2412 0 0.8deg, #0000 0.8deg 8deg);
+  -webkit-mask: radial-gradient(circle, #0000 0 84%, #000 85% 92%, #0000 93%), conic-gradient(from -66deg, #000 0 132deg, #0000 132deg);
+  -webkit-mask-composite: source-in;
+  mask: radial-gradient(circle, #0000 0 84%, #000 85% 92%, #0000 93%) intersect, conic-gradient(from -66deg, #000 0 132deg, #0000 132deg);
+  opacity: 0.75;
+  pointer-events: none;
+}
+html[data-theme='studio'] .pedal::after {
+  /* red zone at the right end of the scale */
+  content: '';
+  position: absolute;
+  inset: 9%;
+  border-radius: 50%;
+  background: conic-gradient(from 40deg, #c8261b 0 26deg, #0000 26deg);
+  -webkit-mask: radial-gradient(circle, #0000 0 88%, #000 89% 92%, #0000 93%);
+  mask: radial-gradient(circle, #0000 0 88%, #000 89% 92%, #0000 93%);
+  pointer-events: none;
+}
+html[data-theme='studio'] .pedal-label {
+  font-family: var(--engrave);
+  font-weight: 700;
+  letter-spacing: 3px;
+  text-shadow: 0 1px 0 #fff6;
+}
+html[data-theme='studio'] .pedal-sub { color: #5a4127; font-family: var(--engrave); text-transform: uppercase; letter-spacing: 1px; font-size: 11px; }
+/* Ink colours that read on the cream face */
+html[data-theme='studio'] .pedal[data-state='empty'] { --state: #4a3a26; }
+html[data-theme='studio'] .pedal[data-state='armed'] { --state: #8a5a00; }
+html[data-theme='studio'] .pedal[data-state='recording'] { --state: #b3180e; }
+html[data-theme='studio'] .pedal[data-state='playing'] { --state: #1d6b34; }
+html[data-theme='studio'] .pedal[data-state='overdubbing'] { --state: #a8500a; }
+html[data-theme='studio'] .pedal[data-state='stopped'] { --state: #1f4a8a; }
+html[data-theme='studio'] .pedal[data-state='recording'],
+html[data-theme='studio'] .pedal[data-state='overdubbing'] {
+  box-shadow: 0 0 0 3px #c9a456, 0 0 0 5px #3b2a10, 0 14px 34px #000c, inset 0 0 30px #a0640f66, 0 0 70px -6px var(--rec);
+}
+html[data-theme='studio'] .pedal[data-state='armed'] { animation: none; }
+html[data-theme='studio'] .ring-track { stroke: #2b1d10; }
+html[data-theme='studio'] .ring-progress { stroke: #ffb347 !important; filter: drop-shadow(0 0 4px #ffb347); }
+html[data-theme='studio'] .pedal-wrap:has(.pedal[data-state='recording']) .ring-progress { stroke: #ff4a3d !important; filter: drop-shadow(0 0 4px #ff4a3d); }
+
+/* ---------- LEDs ---------- */
+html[data-theme='studio'] .beat { background: radial-gradient(circle at 40% 35%, #5a1a14, #2a0805); border: 1px solid #000; box-shadow: 0 1px 0 #ffffff1a; }
+html[data-theme='studio'] .beat.on { background: radial-gradient(circle at 40% 35%, #ffd2c8, #ff3b2b 45%, #b3120a); border-color: #000; box-shadow: 0 0 10px 2px #ff3b2b99; }
+html[data-theme='studio'] .beat.on.down { background: radial-gradient(circle at 40% 35%, #fff4d0, #ffb347 45%, #b36b00); box-shadow: 0 0 12px 3px #ffb347aa; }
+html[data-theme='studio'] .beats.countin .beat.on { background: radial-gradient(circle at 40% 35%, #e8ffd8, #45d16f 45%, #1d6b34); box-shadow: 0 0 10px 2px #45d16f99; }
+html[data-theme='studio'] .readout { color: #c9b48a; font-family: var(--engrave); letter-spacing: 1.5px; text-transform: uppercase; }
+html[data-theme='studio'] .status { color: #c9b48a; }
+
+/* VU-style input meter */
+html[data-theme='studio'] .meter { height: 10px; background: #0c0a06; border: 1px solid #000; border-radius: 2px; box-shadow: inset 0 1px 3px #000; }
+html[data-theme='studio'] .meter div { background: linear-gradient(90deg, #ffcf7a 0 72%, #ff9a2e 72% 88%, #ff3b2b 88%); box-shadow: 0 0 8px #ffb34788; }
+
+/* ---------- lanes: tape machine with masking-tape track labels ---------- */
+html[data-theme='studio'] .lanes {
+  border: 1px solid #000;
+  border-radius: 3px;
+  background: linear-gradient(#17120d, #0f0c09);
+  box-shadow: inset 0 2px 8px #000c, 0 1px 0 #ffffff14;
+}
+html[data-theme='studio'] .lane { border-bottom-color: #2a2118; }
+html[data-theme='studio'] .lane-head {
+  background: linear-gradient(180deg, #efe4c6, #e2d4ae);
+  border-right: 1px solid #000;
+  color: #2a2014;
+}
+html[data-theme='studio'] .lane-name { font-family: 'Permanent Marker', var(--engrave); font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px; color: #1d1a16; }
+html[data-theme='studio'] .lane-mute { background: linear-gradient(#f4f2ea, #cfcbbf); color: #222; border-color: #6f6c63; }
+html[data-theme='studio'] .lane-mute.on { background: radial-gradient(ellipse at 50% 40%, #fff3c4, #ffc04a 55%, #e08a12); border-color: #8a5a10; color: #3a2200; }
+html[data-theme='studio'] .lane-badges { color: #8a1c14; }
+html[data-theme='studio'] .lane.selected .lane-head { background: linear-gradient(180deg, #fff3cf, #f6dc95); box-shadow: inset 4px 0 0 var(--c); }
+html[data-theme='studio'] .lane-offset { color: #ffcf7a; text-shadow: 0 0 4px #000; }
+html[data-theme='studio'] .playhead { background: #ff4a3d; box-shadow: 0 0 8px #ff4a3d; }
+html[data-theme='studio'] .lanes-tip { color: #c9b48a; }
+
+/* Layer editor = a navy channel strip */
+html[data-theme='studio'] .editor {
+  border-radius: 3px;
+  padding: 14px 30px;
+  border: 1px solid #0b0f1a;
+  background: var(--screws), linear-gradient(180deg, #24304f, #1b2540 55%, #172036);
+  box-shadow: 0 2px 0 #ffffff14 inset, 0 8px 18px #0008;
+}
+html[data-theme='studio'] .ed-head b { font-family: var(--engrave); text-transform: uppercase; letter-spacing: 2px; font-size: 15px; }
+html[data-theme='studio'] .ed-offset { color: #ffcf7a; background: #0c0c0b; border-radius: 2px; padding: 4px 8px; box-shadow: inset 0 2px 4px #000; }
+html[data-theme='studio'] .ed-val { color: #ffcf7a; }
+
+/* ---------- dialogs ---------- */
+html[data-theme='studio'] dialog { border-radius: 4px; border: 1px solid #0b0f1a; background: var(--screws), linear-gradient(180deg, #24304f, #172036); }
+html[data-theme='studio'] dialog h2,
+html[data-theme='studio'] .guide-body h3 { font-family: var(--engrave); text-transform: uppercase; letter-spacing: 2px; }
+html[data-theme='studio'] .guide-body .num { background: radial-gradient(circle at 40% 35%, #ff7a6a, #c3231a 60%, #7e100b); color: #fff; }
+html[data-theme='studio'] .guide-toc a { border-color: #44507a; }
+html[data-theme='studio'] kbd { background: linear-gradient(#f1efe8, #cfccc2); color: #1d1c19; border-color: #6f6c63; }
+
+@media (max-width: 560px) {
+  html[data-theme='studio'] .card, html[data-theme='studio'] .editor { padding: 14px 22px; }
+  html[data-theme='studio'] .brand { font-size: 18px; letter-spacing: 0.5px; }
+  html[data-theme='studio'] .top .ghost { letter-spacing: 0.5px; padding: 4px 8px; }
+}
+@media (max-width: 420px) {
+  html[data-theme='studio'] .version { display: none; }
+  html[data-theme='studio'] .top { gap: 8px; }
+}

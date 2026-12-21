@@ -223,6 +223,18 @@ $('#stopBtn').addEventListener('click', doStop);
 $('#undoBtn').addEventListener('click', doUndo);
 $('#redoBtn').addEventListener('click', doRedo);
 $('#helpBtn').addEventListener('click', () => $('#help').showModal());
+function applyTheme() {
+  const studio = settings.get('theme') === 'studio';
+  if (studio) document.documentElement.dataset.theme = 'studio';
+  else delete document.documentElement.dataset.theme;
+  $('#themeBtn').setAttribute('aria-pressed', String(studio));
+  $('#themeBtn').title = studio ? 'Switch back to the modern look' : 'Switch to the vintage studio look';
+}
+$('#themeBtn').addEventListener('click', () => {
+  settings.set('theme', settings.get('theme') === 'studio' ? 'modern' : 'studio');
+  applyTheme();
+});
+applyTheme();
 $('#guideBtn').addEventListener('click', () => $('#guide').showModal());
 // Table-of-contents links scroll inside the dialog instead of changing the URL.
 $('#guide .guide-toc').addEventListener('click', (e) => {

@@ -274,3 +274,9 @@ kbd { font-family: var(--mono); font-size: 12px; background: var(--panel-2); bor
 
 /* Press-and-hold controls must not select text (iOS/Android long-press). */
 .pedal, .transport, .tbtn, .lanes, .lane-mute, .editor button { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+/* Phones: no physical keyboard, so the Shortcuts button makes room for the rest of the header. */
+@media (max-width: 560px) {
+  #helpBtn { display: none; }
+  .top { flex-wrap: nowrap; }
+  .brand { font-size: 16px; white-space: nowrap; }
+}

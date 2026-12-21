@@ -39,6 +39,10 @@ Under the pedal, every layer has a lane with its waveform on a bar/beat grid. Ta
 
 Edits are non-destructive: the original recording is kept and the edits are applied at playback, saved with the loop, and included in the (stereo) WAV download.
 
+## Studio look
+
+The **Studio** button in the header switches to a vintage recording-studio skin: an oak header, brushed-aluminium and navy rack units with screws, an amber VU-meter pedal, illuminated pushbuttons, knob-cap sliders and LEDs. The choice is remembered. Styles live in `css/studio.css`, scoped to `html[data-theme="studio"]`.
+
 ## Modes
 
 - **Bar mode:** pick 1/2/4/8/16 bars. Recording starts on beat one (after an optional count-in, or on the next bar if the metronome is already running), then auto-closes. Tap early to close on the nearest bar line.

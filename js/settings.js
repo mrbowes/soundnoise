@@ -22,6 +22,7 @@ const DEFAULTS = {
   },
   latencyMs: null, // null = automatic estimate; number = calibrated/manual
   loopVolume: 0.9,
+  theme: 'modern', // 'modern' | 'studio'
   edit: {
     snap: '16', // '16' = snap moves to 16th notes, 'off' = free
   },
