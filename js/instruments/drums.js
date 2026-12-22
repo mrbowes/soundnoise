@@ -237,7 +237,8 @@ export class DrumMachine extends EventTarget {
   }
 
   _onBeat(beat) {
-    if (!this.patternIn || beat.index < 0 || !this.audible) return;
+    if (!this.patternIn || !this.audible) return;
+    if (beat.index < 0 && !this.playing) return; // count-in: keep grooving only if you were already jamming
     if (this.hushed) {
       this.patternBus.gain.cancelScheduledValues(this.engine.now);
       this.patternBus.gain.setValueAtTime(1, Math.max(this.engine.now, beat.time - 0.004));

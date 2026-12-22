@@ -69,6 +69,7 @@
         <p class="lanes-tip" id="lanesTip" hidden>Tap a layer to edit it · drag a waveform to move it in time</p>
         <div class="editor" id="editor" hidden></div>
         <div class="editor drum-editor" id="drumEditor" hidden></div>
+        <div class="editor synth-editor" id="synthEditor" hidden></div>
       </section>
 
       <section class="panels">
@@ -138,7 +139,7 @@
             <div class="seg" id="sourceSeg">
               <button data-value="mic">Mic</button>
               <button data-value="drums">Drums</button>
-              <button data-value="synth" disabled title="Coming next">Synth</button>
+              <button data-value="synth">Synth</button>
             </div>
           </div>
           <p class="hint" id="sourceHint"></p>
@@ -217,7 +218,7 @@
         <form method="dialog"><button class="ghost" aria-label="Close">✕</button></form>
       </div>
       <nav class="guide-toc">
-        <a href="#g-setup">Set up</a><a href="#g-first">First loop</a><a href="#g-layers">Layers</a><a href="#g-stop">Stop &amp; clear</a><a href="#g-modes">Bar vs Free</a><a href="#g-timing">Timing</a><a href="#g-drums">Drums</a><a href="#g-midi">MIDI pedal</a><a href="#g-tips">Tips</a>
+        <a href="#g-setup">Set up</a><a href="#g-first">First loop</a><a href="#g-layers">Layers</a><a href="#g-stop">Stop &amp; clear</a><a href="#g-modes">Bar vs Free</a><a href="#g-timing">Timing</a><a href="#g-drums">Drums</a><a href="#g-synth">Synth</a><a href="#g-midi">MIDI pedal</a><a href="#g-tips">Tips</a>
       </nav>
       <div class="guide-body">
         <section id="g-setup">
@@ -290,8 +291,20 @@
           </ol>
         </section>
 
+        <section id="g-synth">
+          <h3><span class="num">8</span> Synth</h3>
+          <ol>
+            <li>In <b>Input</b>, set <b>Record from</b> to <b>Synth</b>. A synth lane appears and the synth editor opens.</li>
+            <li>Choose a <b>Key</b> and <b>Scale</b>: the grid only shows notes in that key, so everything you place fits. Changing the key later moves the whole part.</li>
+            <li>Pick a <b>Sound</b> (Lead, Bass, Pluck, Keys, Pad, Soft) or shape your own under <b>Sound controls</b>. <b>Chords (poly)</b> plays up to 8 notes at once; <b>Lead (mono)</b> plays one at a time and slides between them.</li>
+            <li>Write a part: choose <b>Note</b>, <b>Chord</b> or <b>7th</b>, and a <b>Length</b>, then tap the grid. Drag right while placing to make a note longer; tap a note to delete it.</li>
+            <li>Press <b>▶ Play</b> to hear it (with the drums, if they're on). Bounce or start a loop from it, just like the drums.</li>
+            <li>Play live: tap the on-screen keys or play your MIDI keyboard (chords work). With <b>Synth</b> as the input, the pedal records what you play.</li>
+          </ol>
+        </section>
+
         <section id="g-midi">
-          <h3><span class="num">8</span> Use a MIDI keyboard or foot pedal</h3>
+          <h3><span class="num">9</span> Use a MIDI keyboard or foot pedal</h3>
           <ol>
             <li>Plug in your keyboard or controller by USB, then click <b>Connect MIDI</b> in the MIDI panel.</li>
             <li>A <b>sustain pedal</b> plugged into your keyboard works as the looper pedal right away: tap, double-tap and hold all work with your foot.</li>
@@ -300,7 +313,7 @@
         </section>
 
         <section id="g-tips">
-          <h3><span class="num">9</span> Tips</h3>
+          <h3><span class="num">10</span> Tips</h3>
           <ul>
             <li><b>Space bar</b> works exactly like the pedal. See <b>Shortcuts</b> for the rest.</li>
             <li>Start simple: a short rhythm part in 2 or 4 bars, then layer bass, chords and melody.</li>

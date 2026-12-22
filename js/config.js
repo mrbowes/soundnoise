@@ -14,7 +14,7 @@ const EDITIONS = {
     exportWav: false,      // download the mix as a WAV
     multiTrack: false,     // future: several independent loop tracks
     drums: true,           // drum machine (step sequencer + live pads)
-    synth: false,          // future: mono synth sequencer
+    synth: true,           // synth sequencer (chords) + live keys
     sampling: false,       // future: record/load your own sounds
   },
   full: {
@@ -24,7 +24,7 @@ const EDITIONS = {
     exportWav: true,
     multiTrack: false,
     drums: true,
-    synth: false,
+    synth: true,
     sampling: false,
   },
 };
@@ -35,4 +35,4 @@ export const FEATURES = EDITIONS[EDITION];
 
 // App version, shown in the header. Bump with each release:
 // patch (0.5.1) for fixes, minor (0.6.0) for new features.
-export const VERSION = '0.7.0';
+export const VERSION = '0.8.0';

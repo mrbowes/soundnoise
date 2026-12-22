@@ -273,7 +273,8 @@ kbd { font-family: var(--mono); font-size: 12px; background: var(--panel-2); bor
 }
 
 /* ---------- drum lane + drum editor ---------- */
-.lane.drum-lane { height: 58px; }
+.lane.inst-lane { height: 58px; }
+:root { --synth: #5ec8ff; }
 .drum-editor { gap: 8px; }
 .dm-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .dm-field { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
@@ -309,16 +310,61 @@ kbd { font-family: var(--mono); font-size: 12px; background: var(--panel-2); bor
   .dm-beat { gap: 1px; }
   .dm-pad .full { display: none; }
   .dm-pad .short { display: inline; }
-  .drum-lane .lane-badges { display: none; }
+  .inst-lane .lane-badges { display: none; }
   .dm-vmute { width: 22px; }
   .dm-copy { margin-left: 0; }
 }
 
+/* ---------- synth editor ---------- */
+.synth-editor { gap: 8px; }
+.sy-octval { display: inline-block; min-width: 24px; text-align: center; font: 600 12px var(--mono); color: var(--text); }
+.sy-sound { border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; }
+.sy-sound summary { cursor: pointer; font-size: 13px; color: var(--muted); padding: 4px 0; }
+.sy-sound[open] summary { margin-bottom: 4px; }
+.sy-play.on { background: var(--play); border-color: var(--play); color: #111; }
+.sy-grid {
+  display: grid; grid-template-columns: 44px repeat(var(--steps), minmax(0, 1fr)); gap: 1px;
+  background: var(--line); border: 1px solid var(--line); border-radius: 6px; overflow: hidden;
+  -webkit-user-select: none; user-select: none; touch-action: pan-y;
+}
+.sy-label { font: 10px var(--mono); color: var(--muted); background: var(--panel); display: flex; align-items: center; padding-left: 6px; height: 18px; }
+.sy-label.root { color: var(--text); font-weight: 600; }
+.sy-cell { height: 18px; background: var(--panel-2); cursor: pointer; }
+.sy-cell[data-shade='1'] { background: color-mix(in srgb, var(--panel-2) 88%, #fff); }
+.sy-cell.root { background: color-mix(in srgb, var(--panel-2) 80%, var(--synth)); }
+.sy-cell.on { background: var(--synth); }
+.sy-cell.start, .sy-cell.one { border-left: 2px solid #ffffffcc; }
+.sy-cell.end, .sy-cell.one { box-shadow: inset -2px 0 0 #0006; }
+.sy-cell.now { outline: 1px solid var(--text); outline-offset: -1px; }
+.sy-keys {
+  --kw: calc(100% / var(--whites)); --bw: calc(100% / var(--whites) * 0.62);
+  position: relative; height: 84px; margin-top: 4px; -webkit-user-select: none; user-select: none; touch-action: none;
+}
+.sy-key { position: absolute; top: 0; padding: 0; border: 1px solid #0008; cursor: pointer; font: 9px var(--mono); display: flex; align-items: flex-end; justify-content: center; }
+.sy-key.white { width: var(--kw); height: 100%; background: linear-gradient(#fafafa, #dcdcdc); color: #555; border-radius: 0 0 5px 5px; padding-bottom: 4px; z-index: 1; }
+.sy-key.black { width: var(--bw); height: 58%; background: linear-gradient(#333, #111); z-index: 2; border-radius: 0 0 4px 4px; }
+.sy-key.inscale.white { background: linear-gradient(#fafafa, #d6eaf3); }
+.sy-key.inscale.black { background: linear-gradient(#2c4a58, #10222a); }
+.sy-key.root.white { box-shadow: inset 0 -4px 0 var(--synth); }
+.sy-key.down.white { background: var(--synth); color: #111; }
+.sy-key.down.black { background: var(--synth); }
+@media (max-width: 560px) {
+  .sy-grid { grid-template-columns: 34px repeat(var(--steps), minmax(0, 1fr)); }
+  .sy-label { font-size: 9px; padding-left: 3px; height: 20px; }
+  .sy-cell { height: 20px; }
+  .sy-keys { height: 76px; }
+  .sy-len button { padding: 6px 2px; font-size: 12px; }
+}
+
 /* Press-and-hold controls must not select text (iOS/Android long-press). */
-.pedal, .transport, .tbtn, .lanes, .lane-mute, .editor button, .dm-grid { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.pedal, .transport, .tbtn, .lanes, .lane-mute, .editor button, .dm-grid, .sy-grid, .sy-keys { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 /* Phones: no physical keyboard, so the Shortcuts button makes room for the rest of the header. */
 @media (max-width: 560px) {
   #helpBtn { display: none; }
   .top { flex-wrap: nowrap; }
   .brand { font-size: 16px; white-space: nowrap; }
+}
+@media (max-width: 360px) {
+  .lane-name { font-size: 11px; }
+  .lanes-inner { --head: 88px; }
 }

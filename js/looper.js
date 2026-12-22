@@ -120,14 +120,17 @@ export class Looper extends EventTarget {
       return;
     }
     let S;
-    if (t.running) {
-      // Start on the next downbeat, or on the one that just passed if you were a touch late.
+    const c = this.settings.get('countIn');
+    if (t.running && c === 0) {
+      // No count-in wanted: start on the next downbeat, or the one that just passed if you were a touch late.
       const b = (now - t.T0) / t.barLen;
       const lastBarT = t.T0 + Math.floor(b) * t.barLen;
       S = now - lastBarT < 0.15 ? lastBarT : t.T0 + Math.ceil(b) * t.barLen;
     } else {
-      const c = this.settings.get('countIn');
-      S = now + 0.12 + c * t.barLen;
+      // Count-in always restarts from the tap, even if the metronome was already running.
+      // Start after any click already scheduled, so the old beat never doubles up with the count.
+      const first = Math.max(now + 0.12, t.running ? t.lastScheduled + 0.1 : 0);
+      S = first + c * t.barLen;
       t.start(S, -c * t.sig.beats);
     }
     const bars = this.settings.get('bars');

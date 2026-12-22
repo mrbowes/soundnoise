@@ -25,13 +25,13 @@ export function formatOffset(offset, L, transport) {
 }
 
 export class Lanes {
-  constructor(root, { looper, transport, settings, drums, onSelect }) {
+  constructor(root, { looper, transport, settings, instruments = [], onSelect }) {
     this.root = root;
     this.looper = looper;
     this.transport = transport;
     this.settings = settings;
-    this.drums = drums;
-    this.drumRow = null;
+    this.instruments = instruments; // [{ id, label, color, obj }] — obj: DrumMachine / Synth
+    this.instRows = new Map();
     this.onSelect = onSelect;
     this.selected = null;
     this.rows = new Map(); // layer.id -> row
@@ -39,7 +39,7 @@ export class Lanes {
     this.playhead = root.querySelector('.playhead');
     new ResizeObserver(() => {
       this.rows.forEach((r) => (r.peaksKey = null));
-      if (this.drumRow) this.drumRow.drawnKey = null;
+      this.instRows.forEach((r) => (r.drawnKey = null));
     }).observe(this.inner);
   }
 
@@ -53,7 +53,7 @@ export class Lanes {
         this.rows.delete(id);
       }
     }
-    if (this.selected && this.selected !== 'drums' && !ids.has(this.selected.id)) this.select(null);
+    if (this.selected && typeof this.selected === 'object' && !ids.has(this.selected.id)) this.select(null);
     for (const layer of layers) {
       layer.color ||= COLORS[colorIdx++ % COLORS.length];
       const row = this.rows.get(layer.id) || this._createRow(layer);
@@ -68,49 +68,55 @@ export class Lanes {
       row.peaksKey = null; // grid may have changed (bars / time signature)
       this.inner.insertBefore(row.el, this.playhead); // keeps order; playhead stays last
     }
-    this._syncDrums();
-    this.root.hidden = layers.length === 0 && !this.drumRow;
+    this._syncInstruments();
+    this.root.hidden = layers.length === 0 && this.instRows.size === 0;
   }
 
-  /** The drum machine's lane: always first, shown while the drum machine is on. */
-  _syncDrums() {
-    const d = this.drums;
-    if (!d || !d.enabled) {
-      this.drumRow?.el.remove();
-      this.drumRow = null;
-      if (this.selected === 'drums') this.select(null);
-      return;
+  /** Instrument lanes (drums, synth): always first, shown while the instrument is on. */
+  _syncInstruments() {
+    let before = this.inner.firstChild;
+    for (const inst of this.instruments) {
+      const d = inst.obj;
+      let row = this.instRows.get(inst.id);
+      if (!d.enabled) {
+        if (row) {
+          row.el.remove();
+          this.instRows.delete(inst.id);
+          if (this.selected === inst.id) this.select(null);
+        }
+        continue;
+      }
+      if (!row) {
+        const el = document.createElement('div');
+        el.className = `lane inst-lane ${inst.id}-lane`;
+        el.style.setProperty('--c', inst.color);
+        el.innerHTML =
+          `<div class="lane-head"><span class="lane-dot"></span><span class="lane-name">${inst.label}</span><span class="lane-badges"></span><button class="lane-mute" title="Mute">M</button></div>` +
+          '<div class="lane-wave"><canvas></canvas></div>';
+        row = { el, inst, canvas: el.querySelector('canvas'), mute: el.querySelector('.lane-mute'), badges: el.querySelector('.lane-badges'), drawnKey: null };
+        row.mute.addEventListener('click', (e) => {
+          e.stopPropagation();
+          d.set('muted', !d.s.muted);
+        });
+        el.addEventListener('click', () => this.select(this.selected === inst.id ? null : inst.id));
+        this.instRows.set(inst.id, row);
+      }
+      row.el.classList.toggle('muted', d.s.muted);
+      row.el.classList.toggle('selected', this.selected === inst.id);
+      row.mute.classList.toggle('on', d.s.muted);
+      row.badges.textContent = !this.looper.hasLoop && d.playing ? '▶' : '';
+      row.drawnKey = null;
+      if (row.el !== before) this.inner.insertBefore(row.el, before);
+      before = row.el.nextSibling;
     }
-    if (!this.drumRow) {
-      const el = document.createElement('div');
-      el.className = 'lane drum-lane';
-      el.style.setProperty('--c', '#ff7a45');
-      el.innerHTML =
-        '<div class="lane-head"><span class="lane-dot"></span><span class="lane-name">Drums</span><span class="lane-badges"></span><button class="lane-mute" title="Mute">M</button></div>' +
-        '<div class="lane-wave"><canvas></canvas></div>';
-      const row = { el, canvas: el.querySelector('canvas'), mute: el.querySelector('.lane-mute'), badges: el.querySelector('.lane-badges'), drawnKey: null };
-      row.mute.addEventListener('click', (e) => {
-        e.stopPropagation();
-        d.set('muted', !d.s.muted);
-      });
-      el.addEventListener('click', () => this.select(this.selected === 'drums' ? null : 'drums'));
-      this.drumRow = row;
-    }
-    const row = this.drumRow;
-    row.el.classList.toggle('muted', d.s.muted);
-    row.el.classList.toggle('selected', this.selected === 'drums');
-    row.mute.classList.toggle('on', d.s.muted);
-    row.badges.textContent = this.looper.hasLoop ? '' : d.playing ? '▶' : '';
-    row.drawnKey = null;
-    this.inner.insertBefore(row.el, this.inner.firstChild);
   }
 
-  /** Select a layer, 'drums', or null. */
+  /** Select a layer, an instrument id ('drums' / 'synth'), or null. */
   select(layer) {
-    if (layer && layer !== 'drums' && layer.pending) return; // can't edit a layer that's still recording
+    if (layer && typeof layer === 'object' && layer.pending) return; // can't edit a layer that's still recording
     this.selected = layer;
     for (const r of this.rows.values()) r.el.classList.toggle('selected', r.layer === layer);
-    this.drumRow?.el.classList.toggle('selected', layer === 'drums');
+    for (const [id, r] of this.instRows) r.el.classList.toggle('selected', layer === id);
     this.onSelect?.(layer);
   }
 
@@ -194,18 +200,19 @@ export class Lanes {
   /** Per animation frame. `pos` = loop position 0..1, or null to hide the playhead. */
   draw(pos) {
     for (const row of this.rows.values()) this._render(row);
-    if (this.drumRow) this._renderDrums(this.drumRow);
+    for (const r of this.instRows.values()) this._renderInst(r);
     this.playhead.hidden = pos == null;
     if (pos != null) this.inner.style.setProperty('--p', pos);
   }
 
-  _renderDrums(row) {
+  _renderInst(row) {
     const { canvas } = row;
+    const obj = row.inst.obj;
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
     if (!w || !h) return;
-    const bars = this.looper.hasLoop ? this.looper.bars : this.drums.patternBars;
-    const key = `${w}|${h}|${this.drums.version}|${bars}|${this.transport.sigName}`;
+    const bars = this.looper.hasLoop ? this.looper.bars : obj.patternBars;
+    const key = `${w}|${h}|${obj.version}|${bars}|${this.transport.sigName}`;
     if (row.drawnKey === key) return;
     row.drawnKey = key;
     const dpr = window.devicePixelRatio || 1;
@@ -220,7 +227,7 @@ export class Lanes {
       g.fillStyle = i % beats === 0 ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.05)';
       g.fillRect(Math.round((i / total) * w), 0, 1, h);
     }
-    this.drums.drawLane(g, w, h, bars, '#ff7a45');
+    obj.drawLane(g, w, h, bars, row.inst.color);
   }
 
   _peaks(row, w) {

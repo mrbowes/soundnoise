@@ -49,13 +49,23 @@ Set **Record from → Drums** in the Input panel. An 8-voice step sequencer (kic
 
 Code: `js/instruments/drum-kits.js` (voices), `js/instruments/drums.js` (sequencer, scheduling on `transport.onBeat`, offline render), `js/ui/drum-editor.js`.
 
+## Synth
+
+Set **Record from → Synth**. A subtractive synth (2 oscillators → resonant low-pass with envelope → ADSR) with presets **Lead, Bass, Pluck, Keys, Pad, Soft**.
+
+- **Chords (poly):** up to 8 voices (oldest note is stolen past that). **Lead (mono):** one note at a time with glide.
+- **Scale-locked note grid:** pick key and scale (major, minor, dorian, mixolydian, pentatonics, blues, chromatic); rows only show notes in the key. Notes are stored relative to the root, so changing the key transposes the part and changing the scale snaps notes into it.
+- **Place** single notes, diatonic **chords** (root–3rd–5th) or **7th chords** (7-note scales only). Tap to add, drag right to lengthen, tap a note to delete. 1-bar or per-bar patterns.
+- **Live:** on-screen two-octave keyboard (multi-touch) or MIDI keys; with Synth as the input the pedal records it (output-latency compensation only).
+- Same lane / preview / **Bounce** / export behaviour as the drums. Code: `js/instruments/synth-engine.js`, `js/instruments/synth.js`, `js/ui/synth-editor.js`.
+
 ## Studio look
 
 The **Studio** button in the header switches to a vintage recording-studio skin: an oak header, brushed-aluminium and navy rack units with screws, an amber VU-meter pedal, illuminated pushbuttons, knob-cap sliders and LEDs. The choice is remembered. Styles live in `css/studio.css`, scoped to `html[data-theme="studio"]`.
 
 ## Modes
 
-- **Bar mode:** pick 1/2/4/8/16 bars. Recording starts on beat one (after an optional count-in, or on the next bar if the metronome is already running), then auto-closes. Tap early to close on the nearest bar line.
+- **Bar mode:** pick 1/2/4/8/16 bars. Recording starts on beat one after the count-in, which always restarts from your tap, even if the metronome is already running (with count-in set to None, it starts on the next bar). Then it auto-closes. Tap early to close on the nearest bar line.
 - **Free mode:** recording starts the instant you tap and ends when you tap again. The loop keeps its exact length, and the tempo is adjusted so it is a whole number of bars (so the metronome, and later a sequencer, line up with it).
 
 ## Latency
@@ -96,7 +106,6 @@ js/
 
 ## Roadmap
 
-- **Synth sequencer** (next): mono synth with scale-locked note grid, presets, live play from a MIDI keyboard. Gated by `FEATURES.synth`.
 - **Sampling:** record/load your own sounds onto pads and as a pitched sampler. Gated by `FEATURES.sampling`.
 - **Multi-track:** several `Looper` instances sharing one transport. Gated by `FEATURES.multiTrack`.
 - **Safari / iOS:** test AudioWorklet + getUserMedia quirks, and the lack of Web MIDI.

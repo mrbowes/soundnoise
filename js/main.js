@@ -17,7 +17,9 @@ import { startTicker } from './ticker.js';
 import { Lanes } from './ui/lanes.js';
 import { LayerEditor } from './ui/layer-editor.js';
 import { DrumEditor } from './ui/drum-editor.js';
-import { DrumMachine, stepsPerBar } from './instruments/drums.js';
+import { DrumMachine } from './instruments/drums.js';
+import { Synth } from './instruments/synth.js';
+import { SynthEditor } from './ui/synth-editor.js';
 import { clamp, mod } from './util.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -31,37 +33,51 @@ const transport = new Transport(engine);
 const metronome = new Metronome(engine, transport, settings);
 const looper = new Looper({ engine, transport, capture, settings });
 metronome.isLoopPlaying = () => looper.isPlaying;
-const drums = new DrumMachine({
+const instOpts = {
   engine,
   transport,
   getBars: () => (looper.hasLoop ? looper.bars : settings.get('bars')),
-  // With a loop, the pattern plays while the loop plays; before that, only while previewing.
+  // With a loop, patterns play while the loop plays; before that, only while previewing.
   shouldPlay: (previewing) => (looper.hasLoop ? looper.isPlaying : previewing),
-});
+};
+const drums = new DrumMachine(instOpts);
+const synth = new Synth(instOpts);
+/** Instruments share one shape: enabled, playing, s.muted, patternBars, render(), drawLane(), liveOut… */
+const INSTRUMENTS = {
+  drums: { id: 'drums', label: 'Drums', color: '#ff7a45', obj: drums, layerName: 'Drum layer' },
+  synth: { id: 'synth', label: 'Synth', color: '#5ec8ff', obj: synth, layerName: 'Synth layer' },
+};
+const instList = Object.values(INSTRUMENTS);
 const editor = new LayerEditor(document.querySelector('#editor'), { looper, transport, settings, onClose: () => lanes.select(null) });
 const drumEditor = new DrumEditor(document.querySelector('#drumEditor'), {
   drums,
   looper,
   transport,
   onClose: () => lanes.select(null),
-  onBounce: () => guarded(bounceDrums),
-  onRemove: removeDrums,
-  onPlayToggle: () =>
-    guarded(async () => {
-      await ensureAudio();
-      drums.setPlaying(!drums.playing);
-      syncTransport();
-    }),
+  onBounce: () => guarded(() => bounceInstrument('drums')),
+  onRemove: () => removeInstrument('drums'),
+  onPlayToggle: () => guarded(() => togglePreview('drums')),
+});
+const synthEditor = new SynthEditor(document.querySelector('#synthEditor'), {
+  synth,
+  looper,
+  transport,
+  ensureAudio: () => ensureAudio(),
+  onClose: () => lanes.select(null),
+  onBounce: () => guarded(() => bounceInstrument('synth')),
+  onRemove: () => removeInstrument('synth'),
+  onPlayToggle: () => guarded(() => togglePreview('synth')),
 });
 const lanes = new Lanes(document.querySelector('#lanes'), {
   looper,
   transport,
   settings,
-  drums,
+  instruments: instList,
   onSelect: (sel) => {
-    editor.open(sel && sel !== 'drums' ? sel : null);
+    editor.open(sel && typeof sel === 'object' ? sel : null);
     drumEditor.open(sel === 'drums');
-    document.querySelector('#lanesTip').hidden = !(looper.layers.length || drums.enabled) || !!sel;
+    synthEditor.open(sel === 'synth');
+    document.querySelector('#lanesTip').hidden = !(looper.layers.length || instList.some((i) => i.obj.enabled)) || !!sel;
   },
 });
 
@@ -69,7 +85,7 @@ transport.setSignature(settings.get('sig'));
 transport.setTempo(settings.get('bpm'));
 
 // Exposed for debugging in the console.
-window.soundnoise = { settings, engine, capture, input, transport, metronome, looper, drums };
+window.soundnoise = { settings, engine, capture, input, transport, metronome, looper, drums, synth };
 
 let audioReady = false;
 let savedSession = null;
@@ -83,6 +99,7 @@ async function ensureAudio() {
   capture.init();
   metronome.init();
   drums.init();
+  synth.init();
   engine.loopVol.gain.value = settings.get('loopVolume');
   startTicker(() => {
     const now = engine.now;
@@ -125,7 +142,7 @@ function updateLatency() {
   const manual = settings.get('latencyMs');
   const auto = engine.outputLatency + (input.inputLatency || 0);
   // Live drum pads are made inside the app: only the speaker delay applies, never the mic's.
-  looper.latency = sourceIsDrums() ? engine.outputLatency : manual != null ? manual / 1000 : auto;
+  looper.latency = activeInstrument() ? engine.outputLatency : manual != null ? manual / 1000 : auto;
   const el = $('#latencyInput');
   if (document.activeElement !== el) el.value = Math.round(looper.latency * 1000);
   $('#latencyHint').textContent =
@@ -137,74 +154,99 @@ function updateLatency() {
 /** When nothing is recorded, the clock only runs if the metronome is on or the drum pattern is playing. */
 function syncTransport() {
   if (!audioReady || looper.state !== 'empty') return;
-  const want = settings.get('metronome.enabled') || (drums.enabled && drums.playing);
+  const want = settings.get('metronome.enabled') || instList.some((i) => i.obj.enabled && i.obj.playing);
   if (want && !transport.running) transport.start(engine.now + 0.05, 0);
   else if (!want && transport.running) transport.stop();
 }
 
-// ---------------------------------------------------------------- input source (Mic / Drums)
-const sourceIsDrums = () => settings.get('input.source') === 'drums' && drums.enabled;
+// ---------------------------------------------------------------- input source (Mic / Drums / Synth)
+/** The instrument that is the recording input right now, or null for the mic. */
+function activeInstrument() {
+  const inst = INSTRUMENTS[settings.get('input.source')];
+  return inst && inst.obj.enabled ? inst : null;
+}
 
 /** Route the chosen source into the recorder and point MIDI keys at it. */
 function applySource() {
-  const drumsIn = sourceIsDrums();
+  const inst = activeInstrument();
   if (audioReady) {
-    input.setCaptureEnabled(!drumsIn);
-    try {
-      drums.liveOut.disconnect(capture.node);
-    } catch {}
-    if (drumsIn) drums.liveOut.connect(capture.node);
+    input.setCaptureEnabled(!inst);
+    for (const i of instList) {
+      try {
+        i.obj.liveOut.disconnect(capture.node);
+      } catch {}
+    }
+    if (inst) inst.obj.liveOut.connect(capture.node);
   }
-  if (typeof midi !== 'undefined') midi.noteHandler = drumsIn ? (note, vel, down) => down && drums.triggerNote(note, Math.max(0.35, vel)) : null;
+  if (typeof midi !== 'undefined') {
+    // Instrument input: the keyboard's keys play it; the computer keyboard runs the looper.
+    if (inst?.id === 'drums') midi.noteHandler = (note, vel, down) => down && drums.triggerNote(note, Math.max(0.35, vel));
+    else if (inst?.id === 'synth') midi.noteHandler = (note, vel, down) => (down ? synth.noteOn(note, Math.max(0.3, vel)) : synth.noteOff(note));
+    else midi.noteHandler = null;
+  }
+  if (inst?.id !== 'synth') synth.allNotesOff?.();
   updateLatency();
   renderSource();
 }
 
 async function setSource(src) {
   settings.set('input.source', src);
-  if (src === 'drums') {
+  const inst = INSTRUMENTS[src];
+  if (inst) {
     await ensureAudio();
-    if (!drums.enabled) drums.set('enabled', true);
+    if (!inst.obj.enabled) inst.obj.set('enabled', true);
     lanes.sync();
-    lanes.select('drums');
+    lanes.select(src);
   }
   applySource();
   render();
 }
 
 function renderSource() {
-  const src = sourceIsDrums() ? 'drums' : 'mic';
+  const inst = activeInstrument();
+  const src = inst ? inst.id : 'mic';
   for (const b of $('#sourceSeg').children) b.classList.toggle('active', b.dataset.value === src);
   document.querySelectorAll('.mic-only').forEach((el) => (el.hidden = src !== 'mic' || (el.dataset.feature && !FEATURES[el.dataset.feature])));
   $('#sourceHint').textContent =
     src === 'drums'
       ? 'Drums: tap the pad names in the drum editor (or play your MIDI keyboard: C kick, D snare, F# hat…) and the pedal records what you play. Use the computer keyboard for looper shortcuts.'
-      : '';
+      : src === 'synth'
+        ? 'Synth: play the on-screen keys or your MIDI keyboard (chords work) and the pedal records what you play. Use the computer keyboard for looper shortcuts.'
+        : '';
 }
 
-async function bounceDrums() {
+async function togglePreview(id) {
   await ensureAudio();
+  const obj = INSTRUMENTS[id].obj;
+  obj.setPlaying(!obj.playing);
+  syncTransport();
+}
+
+async function bounceInstrument(id) {
+  await ensureAudio();
+  const inst = INSTRUMENTS[id];
+  const obj = inst.obj;
   const sr = engine.sampleRate;
   if (looper.state === 'armed' || looper.state === 'recording') throw new Error('Finish recording before bouncing.');
   if (looper.hasLoop) {
-    const data = await drums.render({ bars: looper.bars, spb: transport.spb, length: looper.LF, sampleRate: sr });
-    looper.addRenderedLayer('Drum layer', data);
-    drums.set('muted', true);
-    showStatus('Drums bounced to a new layer. The pattern is muted so you don’t hear it twice.');
+    const data = await obj.render({ bars: looper.bars, spb: transport.spb, length: looper.LF, sampleRate: sr });
+    looper.addRenderedLayer(inst.layerName, data);
+    obj.set('muted', true);
+    showStatus(`${inst.label} bounced to a new layer. The pattern is muted so you don’t hear it twice.`);
   } else {
-    const bars = drums.s.perBar ? drums.patternBars : settings.get('bars');
+    const bars = obj.s.perBar ? obj.patternBars : settings.get('bars');
     const length = Math.round(bars * transport.sig.beats * transport.spb * sr);
-    const data = await drums.render({ bars, spb: transport.spb, length, sampleRate: sr });
-    drums.setPlaying(false);
-    looper.createLoopFromData('Drum layer', data, bars);
-    drums.set('muted', true);
-    showStatus(`New ${bars}-bar loop from your beat. Tap the pedal to play, then tap again to overdub.`);
+    const data = await obj.render({ bars, spb: transport.spb, length, sampleRate: sr });
+    obj.setPlaying(false);
+    looper.createLoopFromData(inst.layerName, data, bars);
+    obj.set('muted', true);
+    showStatus(`New ${bars}-bar loop from your ${inst.label.toLowerCase()} part. Tap the pedal to play, then tap again to overdub.`);
   }
 }
 
-function removeDrums() {
-  drums.set('enabled', false);
-  if (settings.get('input.source') === 'drums') settings.set('input.source', 'mic');
+function removeInstrument(id) {
+  INSTRUMENTS[id].obj.set('enabled', false);
+  if (settings.get('input.source') === id) settings.set('input.source', 'mic');
   lanes.select(null);
   applySource();
   syncTransport();
@@ -233,7 +275,7 @@ async function guarded(fn) {
 const doTap = () =>
   guarded(async () => {
     await ensureAudio();
-    if (!sourceIsDrums() && (looper.state === 'empty' || looper.state === 'playing') && !input.active) await enableInput();
+    if (!activeInstrument() && (looper.state === 'empty' || looper.state === 'playing') && !input.active) await enableInput();
     looper.tap();
   });
 
@@ -617,9 +659,10 @@ async function downloadMix() {
       sampleRate: engine.sampleRate,
     });
   }
-  // The live drum pattern is part of what you hear, so it goes into the download too.
-  if (drums.enabled && !drums.s.muted) {
-    const dd = await drums.render({ bars: looper.bars, spb: transport.spb, length: looper.LF, sampleRate: engine.sampleRate });
+  // Live instrument patterns are part of what you hear, so they go into the download too.
+  for (const { obj } of instList) {
+    if (!obj.enabled || obj.s.muted) continue;
+    const dd = await obj.render({ bars: looper.bars, spb: transport.spb, length: looper.LF, sampleRate: engine.sampleRate });
     if (click) for (let i = 0; i < dd.length; i++) click[i] += dd[i];
     else click = dd;
   }
@@ -763,17 +806,25 @@ function draw() {
   // Playhead: the loop's position, or the drum pattern's while previewing a beat before any loop.
   let lanePos = null;
   if (audioReady && looper.isPlaying) lanePos = looper.positionAt(now);
-  else if (audioReady && !looper.hasLoop && drums.audible && transport.beatAt(now) >= 0) {
-    const span = drums.patternBars * transport.sig.beats;
-    lanePos = mod(transport.beatAt(now), span) / span;
+  else if (audioReady && !looper.hasLoop && transport.beatAt(now) >= 0) {
+    const audible = instList.filter((i) => i.obj.audible);
+    if (audible.length) {
+      const span = Math.max(...audible.map((i) => i.obj.patternBars)) * transport.sig.beats;
+      lanePos = mod(transport.beatAt(now), span) / span;
+    }
   }
   lanes.draw(lanePos);
-  if (audioReady && drums.audible && transport.beatAt(now) >= 0) {
-    const sp = drums.spBar;
-    const g = Math.floor(transport.beatAt(now) * (sp / transport.sig.beats));
-    const bar = Math.floor(g / sp);
-    drumEditor.setPlayhead(drums.s.perBar ? mod(bar, drums.patternBars) : 0, g - bar * sp);
-  } else drumEditor.setPlayhead(-1, -1);
+  for (const [obj, ed] of [
+    [drums, drumEditor],
+    [synth, synthEditor],
+  ]) {
+    if (audioReady && obj.audible && transport.beatAt(now) >= 0) {
+      const sp = obj.spBar;
+      const g = Math.floor(transport.beatAt(now) * (sp / transport.sig.beats));
+      const bar = Math.floor(g / sp);
+      ed.setPlayhead(obj.s.perBar ? mod(bar, obj.patternBars) : 0, g - bar * sp);
+    } else ed.setPlayhead(-1, -1);
+  }
   $('#barReadout').textContent = readout;
 
   // Input meter
@@ -798,10 +849,12 @@ looper.addEventListener('change', () => {
   lanes.sync();
   render();
 });
-drums.addEventListener('change', () => {
-  lanes.sync();
-  syncTransport();
-});
+for (const { obj } of instList) {
+  obj.addEventListener('change', () => {
+    lanes.sync();
+    syncTransport();
+  });
+}
 $('#sourceSeg').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (b && !b.disabled) guarded(() => setSource(b.dataset.value));
