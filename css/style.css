@@ -357,6 +357,13 @@ kbd { font-family: var(--mono); font-size: 12px; background: var(--panel-2); bor
   .sy-len button { padding: 6px 2px; font-size: 12px; }
 }
 
+/* ---------- latency readout ---------- */
+.lat-readout { display: flex; align-items: center; gap: 8px; font: 12px var(--mono); }
+.lat-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--line); flex: none; }
+.lat-readout[data-level='good'] .lat-dot { background: var(--play); box-shadow: 0 0 6px var(--play); }
+.lat-readout[data-level='ok'] .lat-dot { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+.lat-readout[data-level='high'] .lat-dot { background: var(--rec); box-shadow: 0 0 6px var(--rec); }
+
 /* Press-and-hold controls must not select text (iOS/Android long-press). */
 .pedal, .transport, .tbtn, .lanes, .lane-mute, .editor button, .dm-grid, .sy-grid, .sy-keys { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 /* Phones: no physical keyboard, so the Shortcuts button makes room for the rest of the header. */

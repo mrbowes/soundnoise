@@ -108,6 +108,7 @@ async function ensureAudio() {
   });
   audioReady = true;
   applySource();
+  renderLatencyReadout();
   if (savedSession) {
     await looper.restore(savedSession);
     savedSession = null;
@@ -252,6 +253,40 @@ function removeInstrument(id) {
   syncTransport();
   render();
 }
+
+// ---------------------------------------------------------------- latency readout
+/** The delays the browser reports, so you can tell whether live playing will feel instant. */
+function renderLatencyReadout() {
+  const el = $('#latReadout');
+  if (!audioReady) return;
+  const ctx = engine.ctx;
+  const reported = typeof ctx.outputLatency === 'number';
+  const live = Math.round(engine.outputLatency * 1000);
+  const manual = settings.get('latencyMs');
+  const trip = manual != null ? manual : Math.round((engine.outputLatency + (input.inputLatency || 0)) * 1000);
+  const usingMic = !activeInstrument();
+  $('#latText').textContent =
+    `Keys & pads ${live} ms` + (usingMic || input.active ? ` · Mic round trip ${trip} ms${manual != null ? ' (calibrated)' : ''}` : '');
+  const worst = usingMic && input.active ? Math.max(live, trip) : live;
+  const level = worst <= 20 ? 'good' : worst <= 35 ? 'ok' : 'high';
+  el.dataset.level = level;
+  el.title = `Buffer ${Math.round((ctx.baseLatency || 0) * 1000)} ms + output ${Math.round((ctx.outputLatency || 0) * 1000)} ms at ${ctx.sampleRate} Hz`;
+  $('#latReadoutHint').textContent =
+    (level === 'good'
+      ? 'Feels instant.'
+      : level === 'ok'
+        ? 'Fine for looping. Live playing may feel very slightly soft.'
+        : 'You may feel this when playing keys live or monitoring. Use your audio interface’s direct monitoring for your voice or guitar; recordings still land on the beat.') +
+    (reported ? '' : ' This browser only reports part of the delay; Calibrate measures the real round trip.');
+}
+setInterval(renderLatencyReadout, 1000);
+
+// iPhone/iPad: audio may only start inside a tap, so wake it up on the very first touch/click/key.
+const unlockAudio = () => {
+  engine.unlock();
+  if (engine.ctx?.state === 'running') for (const t of ['pointerdown', 'touchend', 'click', 'keydown']) document.removeEventListener(t, unlockAudio, true);
+};
+for (const t of ['pointerdown', 'touchend', 'click', 'keydown']) document.addEventListener(t, unlockAudio, true);
 
 // ---------------------------------------------------------------- actions
 let statusTimer = null;

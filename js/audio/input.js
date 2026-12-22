@@ -44,6 +44,12 @@ export class Input {
       channelCount: { ideal: 2 },
       latency: { ideal: 0 },
     };
+    // iPhone: recording needs the play-and-record audio session (it still ignores the silent switch).
+    if (navigator.audioSession) {
+      try {
+        navigator.audioSession.type = 'play-and-record';
+      } catch {}
+    }
     let stream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: deviceId ? { ...audio, deviceId: { exact: deviceId } } : audio });

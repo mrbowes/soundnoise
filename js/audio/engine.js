@@ -6,10 +6,58 @@
 //
 // A future sequencer gets its own bus here.
 
+export const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
 export class Engine {
   constructor() {
     this.ctx = null;
     this._init = null;
+    this._primed = false;
+  }
+
+  _context() {
+    if (!this.ctx) this.ctx = new AudioContext({ latencyHint: 'interactive' });
+    return this.ctx;
+  }
+
+  /**
+   * Must run synchronously inside a tap/click/keypress. iPhone (every browser there uses
+   * Safari's engine) only lets audio start during the gesture itself, not after an await.
+   */
+  unlock() {
+    const ctx = this._context();
+    if (ctx.state !== 'running') ctx.resume().catch(() => {});
+    if (!this._primed) {
+      // A one-sample silent sound started inside the gesture fully wakes up iOS audio.
+      const src = ctx.createBufferSource();
+      src.buffer = ctx.createBuffer(1, 1, ctx.sampleRate);
+      src.connect(ctx.destination);
+      src.start(0);
+      this._primed = true;
+      this.setSession('playback');
+    }
+  }
+
+  /**
+   * iPhone mutes web audio when the ring/silent switch is on, unless the page says it is
+   * a "playback" app. Safari 17+ has an API for that; older iOS gets a silent looping
+   * <audio> element, a long-standing workaround with the same effect.
+   */
+  setSession(type) {
+    if (navigator.audioSession) {
+      try {
+        navigator.audioSession.type = type;
+      } catch {}
+      return;
+    }
+    if (IS_IOS && type === 'playback' && !this._silentEl) {
+      const el = document.createElement('audio');
+      el.setAttribute('x-webkit-airplay', 'deny');
+      el.loop = true;
+      el.src = SILENT_WAV;
+      el.play().catch(() => {});
+      this._silentEl = el;
+    }
   }
 
   async init() {
@@ -20,8 +68,7 @@ export class Engine {
   }
 
   async _create() {
-    const ctx = new AudioContext({ latencyHint: 'interactive' });
-    this.ctx = ctx;
+    const ctx = this._context();
     await ctx.audioWorklet.addModule(new URL('./capture-worklet.js', import.meta.url));
     this.master = ctx.createGain();
     this.master.connect(ctx.destination);
@@ -49,3 +96,27 @@ export class Engine {
     return (this.ctx.outputLatency || 0) + (this.ctx.baseLatency || 0);
   }
 }
+
+// 0.1 s of silence as a WAV data URL (8 kHz, 8-bit mono) for the iOS silent-switch workaround.
+const SILENT_WAV = (() => {
+  const n = 800;
+  const b = new Uint8Array(44 + n);
+  const v = new DataView(b.buffer);
+  const str = (o, t) => [...t].forEach((c, i) => (b[o + i] = c.charCodeAt(0)));
+  str(0, 'RIFF');
+  v.setUint32(4, 36 + n, true);
+  str(8, 'WAVEfmt ');
+  v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true);
+  v.setUint16(22, 1, true);
+  v.setUint32(24, 8000, true);
+  v.setUint32(28, 8000, true);
+  v.setUint16(32, 1, true);
+  v.setUint16(34, 8, true);
+  str(36, 'data');
+  v.setUint32(40, n, true);
+  b.fill(128, 44);
+  let bin = '';
+  b.forEach((x) => (bin += String.fromCharCode(x)));
+  return 'data:audio/wav;base64,' + btoa(bin);
+})();

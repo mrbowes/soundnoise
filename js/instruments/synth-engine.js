@@ -59,7 +59,12 @@ export function startVoice(ctx, out, p, midi, t, vel = 0.8, from = null) {
       if (released) return;
       released = true;
       const rt = Math.max(time, t + 0.005);
-      amp.gain.cancelAndHoldAtTime(rt);
+      if (amp.gain.cancelAndHoldAtTime) amp.gain.cancelAndHoldAtTime(rt);
+      else {
+        // Older Safari: no cancelAndHold, so restart the release from the sustain level.
+        amp.gain.cancelScheduledValues(rt);
+        amp.gain.setValueAtTime(rt - t < p.attack ? peak : peak * p.sustain, rt);
+      }
       amp.gain.setTargetAtTime(0, rt, Math.max(0.005, p.release / 3));
       const end = rt + p.release * 2 + 0.05;
       o1.stop(end);
