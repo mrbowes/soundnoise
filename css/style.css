@@ -220,7 +220,7 @@ kbd { font-family: var(--mono); font-size: 12px; background: var(--panel-2); bor
 }
 
 /* ---------- layer lanes ---------- */
-.lanes { width: 100%; max-width: 640px; max-height: 42vh; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.lanes { width: 100%; max-width: 640px; max-height: 42vh; overflow-y: auto; overflow-x: hidden; /* no sideways scrollbar flashing at loop end */ border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
 .lanes-inner { position: relative; --head: 124px; --p: 0; }
 .lane { display: grid; grid-template-columns: var(--head) minmax(0, 1fr); height: 44px; border-bottom: 1px solid var(--line); }
 .lane:nth-last-child(2) { border-bottom: 0; }
@@ -236,7 +236,8 @@ kbd { font-family: var(--mono); font-size: 12px; background: var(--panel-2); bor
 .lane.recording .lane-name::after { content: ' ● rec'; color: var(--dub); }
 .lane.pending .lane-name { color: var(--muted); }
 .playhead { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--text); opacity: 0.85; pointer-events: none;
-  left: calc(var(--head) + (100% - var(--head)) * var(--p)); }
+  /* Kept 2px inside the right edge so the line never pokes out of the box at the very end of the loop. */
+  left: min(calc(var(--head) + (100% - var(--head)) * var(--p)), calc(100% - 1px)); }
 @media (max-width: 560px) { .lanes-inner { --head: 96px; } .lane { height: 40px; } }
 
 .lane { cursor: pointer; }
