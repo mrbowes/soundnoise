@@ -272,8 +272,50 @@ kbd { font-family: var(--mono); font-size: 12px; background: var(--panel-2); bor
   .ed-row { grid-template-columns: 58px minmax(0, 1fr) auto; }
 }
 
+/* ---------- drum lane + drum editor ---------- */
+.lane.drum-lane { height: 58px; }
+.drum-editor { gap: 8px; }
+.dm-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.dm-field { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+.dm-play.on { background: var(--play); border-color: var(--play); color: #111; }
+.dm-pager { display: flex; align-items: center; gap: 6px; }
+.dm-barlabel { font: 12px var(--mono); min-width: 80px; text-align: center; }
+.dm-copy { margin-left: auto; }
+.dm-grid { display: flex; flex-direction: column; gap: 3px; -webkit-user-select: none; user-select: none; }
+.dm-row { display: grid; grid-template-columns: 74px minmax(0, 1fr) 24px; gap: 6px; align-items: center; }
+.dm-pad {
+  height: 26px; padding: 0 6px; font-size: 11px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: 5px; cursor: pointer; touch-action: manipulation;
+}
+.dm-pad.hit { animation: padhit 0.18s ease-out; }
+@keyframes padhit { 0% { background: #ff7a45; color: #111; } 100% { background: var(--panel-2); } }
+.dm-cells { display: grid; grid-template-columns: repeat(var(--beats), minmax(0, 1fr)); gap: 5px; }
+.dm-beat { display: grid; grid-template-columns: repeat(var(--per), minmax(0, 1fr)); gap: 2px; }
+.dm-pad .short { display: none; }
+.dm-cell { height: 26px; padding: 0; border: 1px solid var(--line); border-radius: 3px; background: var(--panel-2); cursor: pointer; touch-action: manipulation; }
+.dm-cell[data-group='1'], .dm-cell[data-group='3'] { background: color-mix(in srgb, var(--panel-2) 85%, #fff); }
+.dm-cell.on { background: #ff7a45aa; border-color: #ff7a45; }
+.dm-cell.acc { background: #ff7a45; border-color: #ffd0b8; box-shadow: 0 0 6px #ff7a4588; }
+.dm-cell.now { outline: 2px solid var(--text); outline-offset: -2px; }
+.dm-vmute { width: 24px; height: 24px; padding: 0; font: 600 10px var(--mono); color: var(--muted); background: transparent; border: 1px solid var(--line); border-radius: 4px; cursor: pointer; }
+.dm-vmute.on { background: var(--stop); border-color: var(--stop); color: #111; }
+.dm-row.vmuted .dm-cells { opacity: 0.35; }
+.dm-note { margin: 0; }
+@media (max-width: 560px) {
+  .dm-row { grid-template-columns: 52px minmax(0, 1fr) 22px; gap: 4px; }
+  .dm-pad { font-size: 10px; padding: 0 4px; height: 30px; }
+  .dm-cell { height: 30px; border-radius: 2px; }
+  .dm-cells { gap: 3px; }
+  .dm-beat { gap: 1px; }
+  .dm-pad .full { display: none; }
+  .dm-pad .short { display: inline; }
+  .drum-lane .lane-badges { display: none; }
+  .dm-vmute { width: 22px; }
+  .dm-copy { margin-left: 0; }
+}
+
 /* Press-and-hold controls must not select text (iOS/Android long-press). */
-.pedal, .transport, .tbtn, .lanes, .lane-mute, .editor button { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.pedal, .transport, .tbtn, .lanes, .lane-mute, .editor button, .dm-grid { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 /* Phones: no physical keyboard, so the Shortcuts button makes room for the rest of the header. */
 @media (max-width: 560px) {
   #helpBtn { display: none; }

@@ -29,7 +29,7 @@ export class Input {
     if (this.gainNode) return;
     const ctx = this.engine.ctx;
     this.gainNode = ctx.createGain();
-    this.gainNode.connect(this.capture.node);
+    if (this.captureOn !== false) this.gainNode.connect(this.capture.node);
     this.monitorGain = ctx.createGain();
     this.monitorGain.gain.value = 0;
     this.gainNode.connect(this.monitorGain).connect(this.engine.master);
@@ -79,6 +79,15 @@ export class Input {
   async listDevices() {
     const all = await navigator.mediaDevices.enumerateDevices();
     return all.filter((d) => d.kind === 'audioinput');
+  }
+
+  /** Whether the mic feeds the recorder (off while an instrument is the input). */
+  setCaptureEnabled(on) {
+    if (this.captureOn === on) return;
+    this.captureOn = on;
+    if (!this.gainNode) return;
+    if (on) this.gainNode.connect(this.capture.node);
+    else this.gainNode.disconnect(this.capture.node);
   }
 
   setGain(v) {

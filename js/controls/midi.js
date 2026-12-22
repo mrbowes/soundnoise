@@ -30,6 +30,7 @@ export class Midi {
     this.ccState = new Map();
     this.onChange = null; // UI refresh
     this.onMessage = null; // UI activity indicator
+    this.noteHandler = null; // when an instrument is the input, keys play it: (note, velocity, isDown) => void
   }
 
   get supported() {
@@ -68,7 +69,7 @@ export class Midi {
     const [status, d1, d2 = 0] = data;
     const type = status & 0xf0;
     let ev = null;
-    if (type === 0x90 && d2 > 0) ev = { type: 'note', num: d1, down: true };
+    if (type === 0x90 && d2 > 0) ev = { type: 'note', num: d1, down: true, vel: d2 / 127 };
     else if (type === 0x80 || (type === 0x90 && d2 === 0)) ev = { type: 'note', num: d1, down: false };
     else if (type === 0xb0) {
       const down = d2 >= 64;
@@ -86,6 +87,11 @@ export class Midi {
       this.settings.set('midi.map', map);
       this.learning = null;
       this.onChange?.();
+      return;
+    }
+    // Instrument input: keys play notes instead of triggering looper actions (pedals/CCs still work).
+    if (ev.type === 'note' && this.noteHandler) {
+      this.noteHandler(ev.num, ev.vel ?? 0, ev.down);
       return;
     }
     const map = this.settings.get('midi.map') || {};

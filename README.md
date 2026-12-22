@@ -39,6 +39,16 @@ Under the pedal, every layer has a lane with its waveform on a bar/beat grid. Ta
 
 Edits are non-destructive: the original recording is kept and the edits are applied at playback, saved with the loop, and included in the (stereo) WAV download.
 
+## Drum machine
+
+Set **Record from → Drums** in the Input panel. An 8-voice step sequencer (kick, snare, clap, rim, hat, open hat, low/high tom) with **808, 909 and Lo-fi** kits (all synthesized), presets, swing, accents, per-voice mute, and either one repeated bar or a different pattern per bar.
+
+- The pattern is a live **instrument lane**: it plays in sync with the loop and stays editable.
+- **Bounce to layer** renders it offline (sample-accurate) into a normal audio layer and mutes the pattern. With no loop yet, **Start a loop from this beat** makes it the first layer.
+- **Live pads:** with Drums as the input, tapping pad names or MIDI keys (by pitch class: C kick, C# rim, D snare, D# clap, E low tom, F# hat, G high tom, A# open hat) plays the kit, and the pedal records it. Pads skip the mic's latency compensation, since only the speaker delay applies. MIDI note bindings for looper actions are suspended while an instrument is the input; pedal (CC) bindings still work.
+
+Code: `js/instruments/drum-kits.js` (voices), `js/instruments/drums.js` (sequencer, scheduling on `transport.onBeat`, offline render), `js/ui/drum-editor.js`.
+
 ## Studio look
 
 The **Studio** button in the header switches to a vintage recording-studio skin: an oak header, brushed-aluminium and navy rack units with screws, an amber VU-meter pedal, illuminated pushbuttons, knob-cap sliders and LEDs. The choice is remembered. Styles live in `css/studio.css`, scoped to `html[data-theme="studio"]`.
@@ -86,6 +96,7 @@ js/
 
 ## Roadmap
 
-- **Sequencer:** subscribe to `transport.onBeat()` like the metronome does (beat time + `spb` gives subdivisions), with its own bus in `engine.js`. Gated by `FEATURES.sequencer`.
+- **Synth sequencer** (next): mono synth with scale-locked note grid, presets, live play from a MIDI keyboard. Gated by `FEATURES.synth`.
+- **Sampling:** record/load your own sounds onto pads and as a pitched sampler. Gated by `FEATURES.sampling`.
 - **Multi-track:** several `Looper` instances sharing one transport. Gated by `FEATURES.multiTrack`.
 - **Safari / iOS:** test AudioWorklet + getUserMedia quirks, and the lack of Web MIDI.

@@ -135,7 +135,8 @@ export class Looper extends EventTarget {
   }
 
   _beginBase(S, E, bars = null) {
-    const take = { session: this.capture.begin(S + this.latency), S, E, bars };
+    // Latency is fixed per take: the mic and the live drum pads have very different delays.
+    const take = { session: this.capture.begin(S + this.latency), S, E, bars, latency: this.latency };
     this.take = take;
     this.S = S;
     if (S > this.now) {
@@ -196,6 +197,7 @@ export class Looper extends EventTarget {
 
     const layer = this._newLayer('Base');
     layer.session = take.session;
+    layer.latency = take.latency;
     layer.window = [take.S, E];
     this._rebuild(layer, take.S, E);
     this.layers.push(layer);
@@ -205,7 +207,7 @@ export class Looper extends EventTarget {
     const toPlaying = () => (this.state === 'recording' || this.state === 'armed') && this._setState('playing');
     if (E <= this.now + 0.01) toPlaying();
     else this._at(E, toPlaying);
-    this._at(E + this.latency + 0.12, () => this._finalize(layer));
+    this._at(E + take.latency + 0.12, () => this._finalize(layer));
     this._emit('layers');
   }
 
@@ -214,7 +216,8 @@ export class Looper extends EventTarget {
     if (this.state !== 'playing') return;
     const now = this.now;
     const layer = this._newLayer(`Overdub ${this.layers.length}`);
-    layer.session = this.capture.begin(now + this.latency);
+    layer.latency = this.latency;
+    layer.session = this.capture.begin(now + layer.latency);
     layer.window = [now, Infinity];
     layer.pending = true;
     layer.data = new Float32Array(this.LF);
@@ -236,7 +239,7 @@ export class Looper extends EventTarget {
       layer.window = [od.start, now];
       this.redoStack = [];
       this.lastHold = null;
-      this._at(now + this.latency + 0.12, () => this._finalize(layer));
+      this._at(now + layer.latency + 0.12, () => this._finalize(layer));
     }
     if (this.state === 'overdubbing') this._setState('playing');
     this._emit('layers');
@@ -458,9 +461,9 @@ export class Looper extends EventTarget {
     this.layers = this.layers.filter((l) => l !== layer);
   }
 
-  _renderInto(data, chunks, from, to) {
+  _renderInto(data, chunks, from, to, latency = this.latency) {
     const sr = this.sr;
-    const latF = this.latency * sr;
+    const latF = latency * sr;
     const SF = this.S * sr;
     const LF = this.LF;
     const fromF = from * sr;
@@ -482,7 +485,7 @@ export class Looper extends EventTarget {
 
   _rebuild(layer, from, to) {
     const data = new Float32Array(this.LF);
-    this._renderInto(data, layer.session ? layer.session.chunks : [], from, to);
+    this._renderInto(data, layer.session ? layer.session.chunks : [], from, to, layer.latency ?? this.latency);
     layer.data = data;
     this._updateBuffer(layer);
   }
@@ -517,6 +520,44 @@ export class Looper extends EventTarget {
       } catch {}
     }
     layer.source = src;
+  }
+
+  // ---------- rendered layers (bounced instruments) ----------
+  /** Add already-rendered loop audio (exactly LF frames) as a new layer. */
+  addRenderedLayer(name, data) {
+    if (!this.hasLoop || data.length !== this.LF) return null;
+    const layer = this._newLayer(name);
+    layer.data = data;
+    layer.pending = false;
+    this._updateBuffer(layer);
+    this.layers.push(layer);
+    this.redoStack = [];
+    this._applyGains();
+    if (this.isPlaying) this._startSource(layer, this.now + 0.03);
+    this._emit('layers');
+    this._emit('saved-state-changed');
+    return layer;
+  }
+
+  /** Start a brand-new loop from rendered audio (e.g. a drum pattern) instead of a recording. */
+  createLoopFromData(name, data, bars) {
+    if (this.state !== 'empty') return null;
+    const t = this.transport;
+    this.LF = data.length;
+    this.L = this.LF / this.sr;
+    this.bars = bars;
+    t.lock(this.L / (bars * t.sig.beats));
+    t.stop();
+    const layer = this._newLayer(name);
+    layer.data = data;
+    layer.pending = false;
+    this._updateBuffer(layer);
+    this.layers.push(layer);
+    this._applyGains();
+    this._setState('stopped');
+    this._emit('layers');
+    this._emit('saved-state-changed');
+    return layer;
   }
 
   // ---------- position / persistence ----------

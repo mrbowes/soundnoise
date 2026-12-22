@@ -68,6 +68,7 @@
         </div>
         <p class="lanes-tip" id="lanesTip" hidden>Tap a layer to edit it · drag a waveform to move it in time</p>
         <div class="editor" id="editor" hidden></div>
+        <div class="editor drum-editor" id="drumEditor" hidden></div>
       </section>
 
       <section class="panels">
@@ -133,17 +134,26 @@
         <div class="card">
           <h2>Input</h2>
           <div class="row">
-            <label>Source</label>
+            <label>Record from</label>
+            <div class="seg" id="sourceSeg">
+              <button data-value="mic">Mic</button>
+              <button data-value="drums">Drums</button>
+              <button data-value="synth" disabled title="Coming next">Synth</button>
+            </div>
+          </div>
+          <p class="hint" id="sourceHint"></p>
+          <div class="row mic-only">
+            <label>Mic</label>
             <div class="inline grow">
               <span id="inputStatus" class="muted">Not enabled</span>
               <button id="inputEnable" class="small">Enable</button>
             </div>
           </div>
-          <div class="row" data-feature="inputSelection">
+          <div class="row mic-only" data-feature="inputSelection">
             <label for="deviceSelect">Device</label>
             <select id="deviceSelect"><option value="">Default input</option></select>
           </div>
-          <div class="row" data-feature="inputSelection">
+          <div class="row mic-only" data-feature="inputSelection">
             <label for="channelSelect">Channel</label>
             <select id="channelSelect">
               <option value="mix">Mix (both)</option>
@@ -151,7 +161,7 @@
               <option value="right">Input 2 / Right</option>
             </select>
           </div>
-          <div class="row">
+          <div class="row mic-only">
             <label for="inputGain">Gain</label>
             <input type="range" id="inputGain" min="0" max="4" step="0.01" />
           </div>
@@ -159,11 +169,11 @@
             <label>Level</label>
             <div class="meter"><div id="meterFill"></div></div>
           </div>
-          <div class="row" data-feature="monitoring">
+          <div class="row mic-only" data-feature="monitoring">
             <label for="monitorToggle">Monitor</label>
             <label class="check"><input type="checkbox" id="monitorToggle" /> hear input (use headphones)</label>
           </div>
-          <div class="row">
+          <div class="row mic-only">
             <label for="latencyInput">Latency</label>
             <div class="inline">
               <input id="latencyInput" type="number" min="0" max="500" step="1" class="narrow" /> ms
@@ -171,7 +181,7 @@
               <button id="calibrateBtn" class="small">Calibrate</button>
             </div>
           </div>
-          <p class="hint" id="latencyHint"></p>
+          <p class="hint mic-only" id="latencyHint"></p>
         </div>
 
         <div class="card">
@@ -207,7 +217,7 @@
         <form method="dialog"><button class="ghost" aria-label="Close">✕</button></form>
       </div>
       <nav class="guide-toc">
-        <a href="#g-setup">Set up</a><a href="#g-first">First loop</a><a href="#g-layers">Layers</a><a href="#g-stop">Stop &amp; clear</a><a href="#g-modes">Bar vs Free</a><a href="#g-timing">Timing</a><a href="#g-midi">MIDI pedal</a><a href="#g-tips">Tips</a>
+        <a href="#g-setup">Set up</a><a href="#g-first">First loop</a><a href="#g-layers">Layers</a><a href="#g-stop">Stop &amp; clear</a><a href="#g-modes">Bar vs Free</a><a href="#g-timing">Timing</a><a href="#g-drums">Drums</a><a href="#g-midi">MIDI pedal</a><a href="#g-tips">Tips</a>
       </nav>
       <div class="guide-body">
         <section id="g-setup">
@@ -268,8 +278,20 @@
           </ul>
         </section>
 
+        <section id="g-drums">
+          <h3><span class="num">7</span> Drum machine</h3>
+          <ol>
+            <li>In <b>Input</b>, set <b>Record from</b> to <b>Drums</b>. A drum lane appears under the pedal and the drum editor opens.</li>
+            <li>Pick a <b>Kit</b> (808, 909, Lo-fi) and a <b>Preset</b> to start from, or tap steps yourself: once for a hit, twice for an accent, three times to clear.</li>
+            <li>Press <b>▶ Play</b> to hear it. Add <b>Swing</b> for a shuffle. <b>Each bar</b> lets you write a different bar (e.g. a fill at the end), with <b>Copy to all bars</b> to start from the first.</li>
+            <li>Record over it: switch back to <b>Mic</b> and tap the pedal, or tap <b>Start a loop from this beat</b> to make the beat itself your first layer.</li>
+            <li>Once a loop exists, the pattern plays along with it and stays editable. <b>Bounce to layer</b> turns it into a normal layer you can move, reverse or download.</li>
+            <li>Play live: with <b>Drums</b> as the input, tap the pad names (or keys on a MIDI keyboard: C kick, D snare, F# hat…) and the pedal records what you play. Use the computer keyboard for looper shortcuts.</li>
+          </ol>
+        </section>
+
         <section id="g-midi">
-          <h3><span class="num">7</span> Use a MIDI keyboard or foot pedal</h3>
+          <h3><span class="num">8</span> Use a MIDI keyboard or foot pedal</h3>
           <ol>
             <li>Plug in your keyboard or controller by USB, then click <b>Connect MIDI</b> in the MIDI panel.</li>
             <li>A <b>sustain pedal</b> plugged into your keyboard works as the looper pedal right away: tap, double-tap and hold all work with your foot.</li>
@@ -278,7 +300,7 @@
         </section>
 
         <section id="g-tips">
-          <h3><span class="num">8</span> Tips</h3>
+          <h3><span class="num">9</span> Tips</h3>
           <ul>
             <li><b>Space bar</b> works exactly like the pedal. See <b>Shortcuts</b> for the rest.</li>
             <li>Start simple: a short rhythm part in 2 or 4 bars, then layer bass, chords and melody.</li>

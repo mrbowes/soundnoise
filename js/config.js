@@ -13,7 +13,9 @@ const EDITIONS = {
     persistence: false,    // keep the loop between visits (IndexedDB)
     exportWav: false,      // download the mix as a WAV
     multiTrack: false,     // future: several independent loop tracks
-    sequencer: false,      // future: drum sequencer instead of plain metronome
+    drums: true,           // drum machine (step sequencer + live pads)
+    synth: false,          // future: mono synth sequencer
+    sampling: false,       // future: record/load your own sounds
   },
   full: {
     inputSelection: true,
@@ -21,7 +23,9 @@ const EDITIONS = {
     persistence: true,
     exportWav: true,
     multiTrack: false,
-    sequencer: false,
+    drums: true,
+    synth: false,
+    sampling: false,
   },
 };
 
@@ -31,4 +35,4 @@ export const FEATURES = EDITIONS[EDITION];
 
 // App version, shown in the header. Bump with each release:
 // patch (0.5.1) for fixes, minor (0.6.0) for new features.
-export const VERSION = '0.6.0';
+export const VERSION = '0.7.0';

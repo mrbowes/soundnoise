@@ -320,9 +320,43 @@ html[data-theme='studio'] .guide-body .num { background: radial-gradient(circle 
 html[data-theme='studio'] .guide-toc a { border-color: #44507a; }
 html[data-theme='studio'] kbd { background: linear-gradient(#f1efe8, #cfccc2); color: #1d1c19; border-color: #6f6c63; }
 
+/* ---------- drum machine: TR-808 style ---------- */
+html[data-theme='studio'] .drum-editor {
+  background: var(--screws), linear-gradient(180deg, #2b2b29, #1e1e1c 60%, #181816);
+  border-color: #000;
+}
+html[data-theme='studio'] .drum-editor .ed-head b { color: #ff7a45; }
+html[data-theme='studio'] .dm-field { font-family: var(--engrave); text-transform: uppercase; letter-spacing: 1px; color: #d9d4c6; font-size: 12px; }
+html[data-theme='studio'] .dm-pad {
+  background: linear-gradient(#3a3a37, #2a2a28); color: #e9e3d2; border-color: #000;
+  font-family: var(--engrave); text-transform: uppercase; letter-spacing: 0.5px; box-shadow: 0 2px 0 #000, inset 0 1px 0 #ffffff1a;
+}
+@keyframes padhit-studio { 0% { background: #ff9a2e; color: #2a1400; box-shadow: 0 0 12px #ff9a2e; } 100% { background: #2a2a28; } }
+html[data-theme='studio'] .dm-pad.hit { animation: padhit-studio 0.2s ease-out; }
+/* The 808's red / orange / yellow / cream step keys, four per beat group */
+html[data-theme='studio'] .dm-cell { border: 1px solid #000; border-radius: 2px; box-shadow: 0 2px 0 #000, inset 0 1px 0 #ffffff55; position: relative; }
+html[data-theme='studio'] .dm-cell[data-group='0'] { background: linear-gradient(#e2412f, #b52a1c); }
+html[data-theme='studio'] .dm-cell[data-group='1'] { background: linear-gradient(#f08a2c, #c86a14); }
+html[data-theme='studio'] .dm-cell[data-group='2'] { background: linear-gradient(#f3cf3e, #c9a51e); }
+html[data-theme='studio'] .dm-cell[data-group='3'] { background: linear-gradient(#efe8d4, #c9c1aa); }
+html[data-theme='studio'] .dm-cell::after {
+  /* the little LED above each key */
+  content: ''; position: absolute; left: 50%; top: 4px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%;
+  background: #4a0d08; box-shadow: inset 0 1px 1px #000;
+}
+html[data-theme='studio'] .dm-cell.on::after { background: radial-gradient(circle at 40% 35%, #ffd2c8, #ff3b2b 50%, #a10f07); box-shadow: 0 0 6px 1px #ff3b2baa; }
+html[data-theme='studio'] .dm-cell.acc::after { width: 8px; height: 8px; margin-left: -4px; top: 3px; background: radial-gradient(circle at 40% 35%, #fff, #ffb347 45%, #c26a00); box-shadow: 0 0 9px 2px #ffb347cc; }
+html[data-theme='studio'] .dm-cell.on, html[data-theme='studio'] .dm-cell.acc { filter: brightness(1.08); }
+html[data-theme='studio'] .dm-cell.now { outline: 2px solid #fff4cf; outline-offset: -2px; }
+html[data-theme='studio'] .dm-vmute { background: linear-gradient(#f4f2ea, #cfcbbf); color: #222; border-color: #000; }
+html[data-theme='studio'] .dm-vmute.on { background: radial-gradient(ellipse at 50% 40%, #fff3c4, #ffc04a 55%, #e08a12); color: #3a2200; }
+html[data-theme='studio'] .dm-play.on { background: radial-gradient(ellipse at 50% 40%, #d8ffd0, #45d16f 55%, #1d6b34); color: #072b10; border-color: #0d3d1a; }
+html[data-theme='studio'] .dm-barlabel { color: #ffcf7a; background: #0c0c0b; border-radius: 2px; padding: 4px 8px; box-shadow: inset 0 2px 4px #000; }
+
 @media (max-width: 560px) {
   html[data-theme='studio'] .card, html[data-theme='studio'] .editor { padding: 14px 22px; }
   html[data-theme='studio'] .brand { font-size: 18px; letter-spacing: 0.5px; }
+  html[data-theme='studio'] .lane-name { font-size: 11px; letter-spacing: 0; }
   html[data-theme='studio'] .top .ghost { letter-spacing: 0.5px; padding: 4px 8px; }
 }
 @media (max-width: 420px) {
