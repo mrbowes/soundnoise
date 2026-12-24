@@ -411,3 +411,18 @@ html[data-theme='studio'] .tabs button.active {
 /* Sampled pads: blue caps with a waveform mark */
 html[data-theme='studio'] .dm-pad.sampled { background: linear-gradient(#24546a, #163646); color: #d8f6ff; border-color: #000; }
 html[data-theme='studio'] .dm-pad.sampled .full::before, html[data-theme='studio'] .dm-pad.sampled .short::before { color: #7fe0ff; }
+
+/* ---------- footer (studio): quiet engraved text, no oak bar ---------- */
+html[data-theme='studio'] footer.top { background: none; border-top: 0; box-shadow: none; }
+html[data-theme='studio'] footer.top .brand { font-size: 13px; letter-spacing: 1px; color: #9c8a68; text-shadow: none; }
+html[data-theme='studio'] footer.top .brand span { color: #9c8a68; }
+html[data-theme='studio'] footer.top .edition { color: #8a7a5c; background: none; border: 0; }
+html[data-theme='studio'] footer.top .version { color: #8a7a5c; }
+html[data-theme='studio'] footer.top .ghost {
+  background: none; border: 0; box-shadow: none; padding: 2px 0; color: #b09c76; font-family: var(--engrave);
+  text-transform: uppercase; letter-spacing: 1px; font-size: 11px;
+}
+html[data-theme='studio'] footer.top .ghost:hover { background: none; color: #e9d9b4; text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 420px) {
+  html[data-theme='studio'] footer.top .version { display: inline; }
+}

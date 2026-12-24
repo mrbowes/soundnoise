@@ -76,7 +76,7 @@ Code: `js/instruments/samples.js` (library, analysis), `js/ui/sample-panel.js`; 
 
 ## Studio look
 
-The **Studio** button in the footer switches to a vintage recording-studio skin: an oak footer bar, brushed-aluminium and navy rack units with screws, an amber VU-meter pedal, illuminated pushbuttons, knob-cap sliders and LEDs. The choice is remembered. Styles live in `css/studio.css`, scoped to `html[data-theme="studio"]`.
+The **Studio** link in the footer switches to a vintage recording-studio skin: brushed-aluminium and navy rack units with screws, an amber VU-meter pedal, illuminated pushbuttons, knob-cap sliders and LEDs. The choice is remembered. Styles live in `css/studio.css`, scoped to `html[data-theme="studio"]`.
 
 ## Modes
 

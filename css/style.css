@@ -424,3 +424,22 @@ kbd { font-family: var(--mono); font-size: 12px; background: var(--panel-2); bor
 .dm-pad.sampled .src { display: inline; }
 @media (min-width: 861px) { .dm-row { grid-template-columns: 170px minmax(0, 1fr) 24px; } }
 @media (max-width: 860px) { .dm-pad.sampled .src { display: none; } }
+
+/* ---------- footer: quiet text links, same width as the content ---------- */
+footer.top {
+  max-width: 1280px; margin: 8px auto 0; padding: 14px 24px 28px; box-sizing: border-box;
+  border-top: 0; background: none; gap: 14px; font-size: 12px; color: var(--muted);
+}
+footer.top .brand { font-size: 13px; letter-spacing: 0; color: var(--muted); }
+footer.top .brand span { color: var(--muted); opacity: 0.8; }
+footer.top .edition { border: 0; padding: 0; font-size: 11px; }
+footer.top .ghost {
+  background: none; border: 0; padding: 2px 0; border-radius: 0; font-size: 12px; color: var(--muted); cursor: pointer;
+}
+footer.top .ghost:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+footer.top .midi-dot { width: 6px; height: 6px; }
+@media (max-width: 560px) {
+  footer.top { padding: 12px 16px 24px; gap: 10px; }
+  footer.top .ghost { padding: 2px 0; font-size: 12px; }
+  footer.top .brand { font-size: 12px; }
+}
