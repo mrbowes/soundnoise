@@ -493,3 +493,23 @@ footer.top .midi-dot { width: 6px; height: 6px; }
   .ar-tempo { margin-left: 0; width: 100%; }
   .partbar { width: 100%; }
 }
+
+/* ---------- record-source buttons next to REC + delay/level strip ---------- */
+.transport { align-items: center; }
+.src-seg { height: 38px; }
+.src-seg button { font-family: var(--sans); font-size: 14px; padding: 0 12px; min-width: 0; }
+.src-seg button.recsrc::before { content: '● '; color: var(--rec); font-size: 11px; }
+.t-div { width: 1px; height: 26px; background: var(--line); margin: 0 4px; }
+.io-strip { display: flex; align-items: center; gap: 14px; width: min(560px, 100%); margin-top: -6px; }
+.io-strip .lat-readout { flex: none; font-size: 11px; color: var(--muted); cursor: help; white-space: nowrap; }
+.io-meter { flex: 1; height: 6px; min-width: 80px; }
+@media (max-width: 560px) {
+  .t-div { display: none; }
+  .src-seg { width: 100%; display: flex; }
+  .src-seg button { flex: 1; }
+  .io-strip { gap: 10px; }
+}
+@media (min-width: 861px) {
+  .transport { gap: 6px; }
+  .transport .tbtn { padding: 9px 12px; }
+}

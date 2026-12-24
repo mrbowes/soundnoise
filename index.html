@@ -41,12 +41,22 @@
         </div>
 
         <div class="transport">
+          <div class="seg src-seg" id="sourceSeg" role="group" aria-label="Record from">
+            <button data-value="mic" title="Record from the mic or audio interface">Mic</button>
+            <button data-value="drums" title="Drum machine: write a beat, or tap the pads / play MIDI keys (C kick, D snare, F# hat…) and REC records what you play. The computer keyboard runs the looper.">Drums</button>
+            <button data-value="synth" title="Synth: write notes and chords, or play the on-screen keys / MIDI keyboard and REC records what you play. The computer keyboard runs the looper.">Synth</button>
+          </div>
+          <span class="t-div" aria-hidden="true"></span>
           <button id="recBtn" class="tbtn rec" title="Rec / Play / Overdub (R)"><span class="ico">●</span><span id="recBtnText">Rec</span></button>
           <button id="stopBtn" class="tbtn" title="Stop (S)"><span class="ico">■</span>Stop</button>
           <button id="undoBtn" class="tbtn" title="Undo last layer (Z)"><span class="ico">↶</span>Undo</button>
           <button id="redoBtn" class="tbtn" title="Redo (Shift+Z)"><span class="ico">↷</span>Redo</button>
-          <button id="clearBtn" class="tbtn danger" title="Hold to clear (hold C)"><span class="fill" id="clearFill"></span><span class="ico">✕</span>Hold to clear</button>
+          <button id="clearBtn" class="tbtn danger" title="Hold for a second to clear everything (or hold C)"><span class="fill" id="clearFill"></span><span class="ico">✕</span>Clear</button>
           <button id="downloadBtn" class="tbtn save" title="Download the loop as a WAV file" data-feature="exportWav"><span class="ico">↓</span>Download</button>
+        </div>
+        <div class="io-strip">
+          <div class="lat-readout" id="latReadout" title="Delay from pressing a key to hearing it. Shows once audio is on."><span class="lat-dot"></span><span id="latText">Delay: starts with audio</span></div>
+          <div class="meter io-meter" title="Input level"><div id="meterFill"></div></div>
         </div>
         <p class="status" id="status" role="status"></p>
 
@@ -122,20 +132,7 @@
 
         <div class="card" data-tab="input">
           <h2>Input</h2>
-          <div class="row">
-            <label>Record from</label>
-            <div class="seg" id="sourceSeg">
-              <button data-value="mic">Mic</button>
-              <button data-value="drums">Drums</button>
-              <button data-value="synth">Synth</button>
-            </div>
-          </div>
-          <p class="hint" id="sourceHint"></p>
-          <div class="row">
-            <label>Delay</label>
-            <div class="lat-readout" id="latReadout"><span class="lat-dot"></span><span id="latText">Shows once audio is on</span></div>
-          </div>
-          <p class="hint" id="latReadoutHint"></p>
+          <p class="hint">Mic and audio-interface settings. Choose what REC records from with the Mic / Drums / Synth buttons next to REC.</p>
           <div class="row mic-only">
             <label>Mic</label>
             <div class="inline grow">
@@ -158,10 +155,6 @@
           <div class="row mic-only">
             <label for="inputGain">Gain</label>
             <input type="range" id="inputGain" min="0" max="4" step="0.01" />
-          </div>
-          <div class="row">
-            <label>Level</label>
-            <div class="meter"><div id="meterFill"></div></div>
           </div>
           <div class="row mic-only" data-feature="monitoring">
             <label for="monitorToggle">Monitor</label>
@@ -283,7 +276,7 @@
           <h3><span class="num">4</span> Stop, play, clear</h3>
           <ul>
             <li><b>Double-tap</b> the pedal (or press <b>Stop</b>) to stop. <b>Tap</b> once to play again from the top.</li>
-            <li>To erase everything: <b>double-tap and hold</b> the pedal for 2 seconds (the ring fills red), or hold the <b>Hold to clear</b> button.</li>
+            <li>To erase everything: <b>double-tap and hold</b> the pedal for 2 seconds (the ring fills red), or hold the <b>Clear</b> button for a second.</li>
             <li>Your loop is saved in this browser automatically. Close the tab, come back later, tap the pedal, and it plays.</li>
             <li>Tempo, bars and time signature are locked while a loop exists. Clear to change them.</li>
             <li><b>Download mix</b> saves all unmuted layers as a WAV file.</li>
@@ -310,24 +303,24 @@
         <section id="g-drums">
           <h3><span class="num">7</span> Drum machine</h3>
           <ol>
-            <li>In <b>Input</b>, set <b>Record from</b> to <b>Drums</b>. A drum lane appears under the pedal and the drum editor opens.</li>
+            <li>Press <b>Drums</b> next to REC. A drum lane appears and the drum editor opens. Drums stays lit while the song part has a drum track; the red ● shows what REC records from.</li>
             <li>Pick a <b>Kit</b> (808, 909, Lo-fi, Dance) and a <b>Preset</b> to start from, or tap steps yourself: once for a hit, twice for an accent, three times to clear.</li>
             <li>Press <b>▶ Play</b> to hear it. Add <b>Swing</b> for a shuffle. <b>Each bar</b> lets you write a different bar (e.g. a fill at the end), with <b>Copy to all bars</b> to start from the first.</li>
-            <li>Record over it: switch back to <b>Mic</b> and tap the pedal, or tap <b>Start a loop from this beat</b> to make the beat itself your first layer.</li>
+            <li>Record over it: press <b>Mic</b> next to REC and tap the pedal, or tap <b>Start a loop from this beat</b> to make the beat itself your first layer.</li>
             <li>Once a loop exists, the pattern plays along with it and stays editable. <b>Bounce to layer</b> turns it into a normal layer you can move, reverse or download.</li>
-            <li>Play live: with <b>Drums</b> as the input, tap the pad names (or keys on a MIDI keyboard: C kick, D snare, F# hat…) and the pedal records what you play. Use the computer keyboard for looper shortcuts.</li>
+            <li>Play live: with <b>Drums</b> selected (red ●), tap the pad names (or keys on a MIDI keyboard: C kick, D snare, F# hat…) and the pedal records what you play. Use the computer keyboard for looper shortcuts.</li>
           </ol>
         </section>
 
         <section id="g-synth">
           <h3><span class="num">8</span> Synth</h3>
           <ol>
-            <li>In <b>Input</b>, set <b>Record from</b> to <b>Synth</b>. A synth lane appears and the synth editor opens.</li>
+            <li>Press <b>Synth</b> next to REC. A synth lane appears and the synth editor opens.</li>
             <li>Choose a <b>Key</b> and <b>Scale</b>: the grid only shows notes in that key, so everything you place fits. Changing the key later moves the whole part.</li>
             <li>Pick a <b>Sound</b> (Lead, Bass, Pluck, Keys, Pad, Soft) or shape your own under <b>Sound controls</b>. <b>Chords (poly)</b> plays up to 8 notes at once; <b>Lead (mono)</b> plays one at a time and slides between them.</li>
             <li>Write a part: choose <b>Note</b>, <b>Chord</b> or <b>7th</b>, and a <b>Length</b>, then tap the grid. Drag right while placing to make a note longer; tap a note to delete it.</li>
             <li>Press <b>▶ Play</b> to hear it (with the drums, if they're on). Bounce or start a loop from it, just like the drums.</li>
-            <li>Play live: tap the on-screen keys or play your MIDI keyboard (chords work). With <b>Synth</b> as the input, the pedal records what you play.</li>
+            <li>Play live: tap the on-screen keys or play your MIDI keyboard (chords work). With <b>Synth</b> selected (red ●), the pedal records what you play.</li>
           </ol>
         </section>
 
@@ -370,7 +363,7 @@
           <ul>
             <li><b>Space bar</b> works exactly like the pedal. See <b>Shortcuts</b> for the rest.</li>
             <li><b>iPhone / iPad:</b> tap anywhere once to wake up the audio. If it's still silent, turn the volume up; on iOS before 17, flip off the silent switch. Every iPhone browser uses Safari's audio engine, so MIDI isn't available there.</li>
-            <li>The <b>Delay</b> readout in Input shows how long it takes from pressing a key to hearing it. Green feels instant; red means use your interface's direct monitoring when singing or playing guitar.</li>
+            <li>The strip under the buttons shows the <b>delay</b> from pressing a key to hearing it, and your <b>input level</b>. Green feels instant; amber is fine for looping; red means you may feel it when playing keys live or monitoring. Use your interface's direct monitoring for voice or guitar; recordings still land on the beat either way. Hover over it for details.</li>
             <li>Start simple: a short rhythm part in 2 or 4 bars, then layer bass, chords and melody.</li>
             <li>Turn off <b>While loop plays: keep clicking</b> once your first layer carries the beat.</li>
             <li>Try the <b>Kick + snare + hat</b> metronome sound for a groove to play over.</li>

@@ -446,3 +446,9 @@ html[data-theme='studio'] .ar-loopblk.on, html[data-theme='studio'] .ar-sw.on { 
 html[data-theme='studio'] .partbar { color: #c9b48a; }
 html[data-theme='studio'] .partbar .dm-field { color: #d9d4c6; font-family: var(--engrave); text-transform: uppercase; letter-spacing: 1px; font-size: 12px; }
 @media (max-width: 560px) { html[data-theme='studio'] .arranger { padding: 14px 22px; } }
+
+/* ---------- source buttons + strip (studio) ---------- */
+html[data-theme='studio'] .src-seg button { font-family: var(--engrave); font-size: 13px; }
+html[data-theme='studio'] .src-seg button.recsrc::before { color: #d0261b; text-shadow: 0 0 6px #ff4a3d; }
+html[data-theme='studio'] .t-div { background: #4a3a28; }
+html[data-theme='studio'] .io-strip .lat-readout { color: #c9b48a; }

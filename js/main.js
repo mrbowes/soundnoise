@@ -220,17 +220,17 @@ async function setSource(src) {
   render();
 }
 
+/** Source buttons: lit when that track exists (Mic: when it's the input); red ● = what REC records. */
 function renderSource() {
   const inst = activeInstrument();
   const src = inst ? inst.id : 'mic';
-  for (const b of $('#sourceSeg').children) b.classList.toggle('active', b.dataset.value === src);
-  document.querySelectorAll('.mic-only').forEach((el) => (el.hidden = src !== 'mic' || (el.dataset.feature && !FEATURES[el.dataset.feature])));
-  $('#sourceHint').textContent =
-    src === 'drums'
-      ? 'Drums: tap the pad names in the drum editor (or play your MIDI keyboard: C kick, D snare, F# hat…) and the pedal records what you play. Use the computer keyboard for looper shortcuts.'
-      : src === 'synth'
-        ? 'Synth: play the on-screen keys or your MIDI keyboard (chords work) and the pedal records what you play. Use the computer keyboard for looper shortcuts.'
-        : '';
+  for (const b of $('#sourceSeg').children) {
+    const v = b.dataset.value;
+    const hasTrack = v !== 'mic' && INSTRUMENTS[v].obj.enabled;
+    b.classList.toggle('active', v === src || hasTrack);
+    b.classList.toggle('recsrc', v === src);
+    b.setAttribute('aria-pressed', String(v === src));
+  }
 }
 
 async function togglePreview(id) {
@@ -399,12 +399,13 @@ function renderLatencyReadout() {
   const trip = manual != null ? manual : Math.round((engine.outputLatency + (input.inputLatency || 0)) * 1000);
   const usingMic = !activeInstrument();
   $('#latText').textContent =
-    `Keys & pads ${live} ms` + (usingMic || input.active ? ` · Mic round trip ${trip} ms${manual != null ? ' (calibrated)' : ''}` : '');
+    `Keys & pads ${live} ms` + (usingMic || input.active ? ` · Mic ${trip} ms${manual != null ? ' (calibrated)' : ''}` : '');
   const worst = usingMic && input.active ? Math.max(live, trip) : live;
   const level = worst <= 20 ? 'good' : worst <= 35 ? 'ok' : 'high';
   el.dataset.level = level;
-  el.title = `Buffer ${Math.round((ctx.baseLatency || 0) * 1000)} ms + output ${Math.round((ctx.outputLatency || 0) * 1000)} ms at ${ctx.sampleRate} Hz`;
-  $('#latReadoutHint').textContent =
+  const breakdown = `buffer ${Math.round((ctx.baseLatency || 0) * 1000)} ms + output ${Math.round((ctx.outputLatency || 0) * 1000)} ms at ${ctx.sampleRate} Hz`;
+  el.title =
+    `Delay from pressing a key to hearing it (${breakdown}). ` +
     (level === 'good'
       ? 'Feels instant.'
       : level === 'ok'
@@ -1029,6 +1030,7 @@ for (const { obj } of instList) {
   obj.addEventListener('change', () => {
     lanes.sync();
     syncTransport();
+    renderSource();
     savePart();
   });
 }
