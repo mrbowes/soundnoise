@@ -40,6 +40,7 @@ export class Arranger {
         </div>
         <div class="ar-timeline"><div class="ar-ruler"></div><div class="ar-track"></div><div class="ar-playhead" hidden></div></div>
         <p class="hint ar-empty">Select a part above and press <b>Add to song</b>. Drag blocks to reorder them.</p>
+        <p class="hint ar-keys">Tip: select a block and press <kbd>Delete</kbd> to remove it.</p>
         <div class="ar-block" hidden>
           <div class="ar-head"><span class="lane-dot ar-bdot"></span><b class="ar-bname"></b><span class="muted ar-binfo"></span></div>
           <div class="ar-brow">
@@ -125,15 +126,23 @@ export class Arranger {
       if (c) this.selBlock = c.id;
       this.render();
     };
-    q('.ar-delblk').onclick = () => {
-      if (this.selBlock) store.removeBlock(this.selBlock);
-      this.selBlock = null;
-      this.render();
-    };
+    q('.ar-delblk').onclick = () => this.deleteSelectedBlock();
     this._bindTimeline();
     new ResizeObserver(() => this.render()).observe(this.$.timeline);
     store.addEventListener('change', () => this.render());
     player.addEventListener('change', () => this.render());
+  }
+
+  /** Remove the selected block and select the one that takes its place (Delete key / Remove). */
+  deleteSelectedBlock() {
+    const arr = this.store.song?.arrangement || [];
+    const i = arr.findIndex((b) => b.id === this.selBlock);
+    if (i < 0) return false;
+    this.store.removeBlock(this.selBlock);
+    const next = this.store.song.arrangement[Math.min(i, this.store.song.arrangement.length - 1)];
+    this.selBlock = next ? next.id : null;
+    this.render();
+    return true;
   }
 
   _block() {
@@ -212,6 +221,7 @@ export class Arranger {
       $.track.append(d);
     }
     $.empty.hidden = layout.length > 0;
+    this.el.querySelector('.ar-keys').hidden = !layout.length;
     $.play.disabled = !layout.length;
     $.download.disabled = !layout.length;
     $.play.textContent = this.preparing ? 'Preparing…' : this.player.playing ? '■ Stop' : '▶ Play song';

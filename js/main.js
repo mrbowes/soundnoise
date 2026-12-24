@@ -602,6 +602,11 @@ window.addEventListener('keydown', (e) => {
     case '?':
       $('#help').showModal();
       break;
+    case 'delete':
+    case 'backspace':
+      // Song view: remove the selected block from the arrangement.
+      if (songs && settings.get('ui.view') === 'song' && arranger.deleteSelectedBlock()) e.preventDefault();
+      break;
   }
 });
 window.addEventListener('keyup', (e) => {
