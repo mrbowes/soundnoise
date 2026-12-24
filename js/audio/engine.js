@@ -71,7 +71,14 @@ export class Engine {
     const ctx = this._context();
     await ctx.audioWorklet.addModule(new URL('./capture-worklet.js', import.meta.url));
     this.master = ctx.createGain();
-    this.master.connect(ctx.destination);
+    // Safety limiter: only acts on peaks near full scale, so loop + drums + synth never clip harshly.
+    this.limiter = ctx.createDynamicsCompressor();
+    this.limiter.threshold.value = -2;
+    this.limiter.knee.value = 2;
+    this.limiter.ratio.value = 20;
+    this.limiter.attack.value = 0.002;
+    this.limiter.release.value = 0.12;
+    this.master.connect(this.limiter).connect(ctx.destination);
     // loopBus is used by the looper for click-free stop fades; loopVol is the user's loop volume.
     this.loopVol = ctx.createGain();
     this.loopVol.connect(this.master);

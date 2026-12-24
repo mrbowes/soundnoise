@@ -39,9 +39,13 @@ Under the pedal, every layer has a lane with its waveform on a bar/beat grid. Ta
 
 Edits are non-destructive: the original recording is kept and the edits are applied at playback, saved with the loop, and included in the (stereo) WAV download.
 
+## Layout
+
+Desktop: the pedal and transport sit beside a tabbed settings panel (Loop · Metronome · Input · Layers · Samples · MIDI; the last tab is remembered), with the layer lanes and the drum/synth editors full width underneath. Phones stack pedal → lanes/editors → settings. A soft limiter on the master output keeps the combined mix from clipping.
+
 ## Drum machine
 
-Set **Record from → Drums** in the Input panel. An 8-voice step sequencer (kick, snare, clap, rim, hat, open hat, low/high tom) with **808, 909 and Lo-fi** kits (all synthesized), presets, swing, accents, per-voice mute, and either one repeated bar or a different pattern per bar.
+Set **Record from → Drums** in the Input panel. An 8-voice step sequencer (kick, snare, clap, rim, hat, open hat, low/high tom) with **808, 909, Lo-fi and Dance** kits (all synthesized, level-matched), presets, swing, accents, per-voice mute, and either one repeated bar or a different pattern per bar.
 
 - The pattern is a live **instrument lane**: it plays in sync with the loop and stays editable.
 - **Bounce to layer** renders it offline (sample-accurate) into a normal audio layer and mutes the pattern. With no loop yet, **Start a loop from this beat** makes it the first layer.

@@ -361,6 +361,22 @@ library.addEventListener('change', () => {
   if (synth.sampleId && !ids.has(synth.sampleId)) synth.applyPreset('keys');
 });
 
+// ---------------------------------------------------------------- settings tabs
+function showTab(id) {
+  const tabs = [...document.querySelectorAll('#tabs button')].filter((b) => !b.hidden);
+  if (!tabs.some((b) => b.dataset.tab === id)) id = tabs[0]?.dataset.tab;
+  settings.set('ui.tab', id);
+  for (const b of tabs) {
+    b.classList.toggle('active', b.dataset.tab === id);
+    b.setAttribute('aria-selected', String(b.dataset.tab === id));
+  }
+  document.querySelectorAll('.panels .card[data-tab]').forEach((c) => c.classList.toggle('active', c.dataset.tab === id));
+}
+$('#tabs').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-tab]');
+  if (b) showTab(b.dataset.tab);
+});
+
 // ---------------------------------------------------------------- latency readout
 /** The delays the browser reports, so you can tell whether live playing will feel instant. */
 function renderLatencyReadout() {
@@ -1010,6 +1026,7 @@ looper.addEventListener('layers', () => {
 // ---------------------------------------------------------------- boot
 document.querySelectorAll('[data-feature]').forEach((el) => (el.hidden = !FEATURES[el.dataset.feature]));
 $('#edition').textContent = EDITION === 'full' ? 'full' : 'base';
+showTab(settings.get('ui.tab') || 'loop');
 $('#version').textContent = `v${VERSION}`;
 
 (async () => {

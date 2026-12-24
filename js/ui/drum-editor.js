@@ -147,7 +147,7 @@ export class DrumEditor {
         row.dataset.voice = v.id;
         const pad = document.createElement('button');
         pad.className = 'dm-pad';
-        pad.innerHTML = `<span class="full">${v.label}</span><span class="short">${v.short || v.label}</span>`;
+        pad.innerHTML = `<span class="full">${v.label}</span><span class="short">${v.short || v.label}</span><span class="src"></span>`;
         pad.title = `Play ${v.label}`;
         pad.addEventListener('pointerdown', (e) => {
           e.preventDefault();
@@ -190,6 +190,7 @@ export class DrumEditor {
       const smp = d.s.voices[id].sample;
       const pad = row.querySelector('.dm-pad');
       pad.classList.toggle('sampled', !!smp);
+      pad.querySelector('.src').textContent = smp?.label || '';
       pad.title = smp ? `Sample: ${smp.label || 'custom'} (tap to play)` : `Play ${VOICES.find((v) => v.id === id).label}`;
       row.classList.toggle('vmuted', d.s.voices[id].muted);
       row.querySelector('.dm-vmute').classList.toggle('on', d.s.voices[id].muted);

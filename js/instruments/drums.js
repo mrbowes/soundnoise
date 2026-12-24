@@ -59,10 +59,14 @@ const P16 = {
   halftime: { kick: [0, 3, 10], snare: [8], chh: [0, 2, 4, 6, 8, 10, 12, 14] },
   breakbeat: { kick: [0, 2, 10, 11], snare: [4, 7, 9, 12, 15], chh: [0, 2, 4, 6, 8, 10, 12, 14] },
   bossa: { kick: [0, 3, 4, 7, 8, 11, 12, 15], rim: [0, 3, 6, 10, 13], chh: [0, 2, 4, 6, 8, 10, 12, 14] },
+  house: { kick: [0, 4, 8, 12], clap: [4, 12], ohh: [2, 6, 10, 14], chh: [1, 3, 5, 7, 9, 11, 13, 15], rim: [7, 14] },
+  techno: { kick: [0, 4, 8, 12], chh: [2, 6, 10, 14], ohh: [], rim: [3, 6, 11, 13], htom: [15], snare: [12] },
 };
 export const PRESETS = {
   rock: 'Rock',
   four: 'Four on the floor',
+  house: 'House',
+  techno: 'Techno',
   hiphop: 'Hip-hop',
   halftime: 'Half-time',
   breakbeat: 'Breakbeat',
@@ -122,11 +126,12 @@ export class DrumMachine extends EventTarget {
       n._tone.frequency.value = kit.tone;
       n._drive.curve = driveCurve(kit.drive);
     }
+    this._applyVolume(); // kits are level-matched
   }
 
   _applyVolume() {
     if (!this.patternIn) return;
-    const v = this.s.volume;
+    const v = this.s.volume * ((KITS[this.s.kit] || KITS['808']).level ?? 1);
     this.patternIn.gain.setTargetAtTime(v, this.engine.now, 0.01);
     this.liveIn.gain.setTargetAtTime(v, this.engine.now, 0.01);
   }
@@ -344,7 +349,7 @@ export class DrumMachine extends EventTarget {
     const kitDef = KITS[this.s.kit] || KITS['808'];
     input._tone.frequency.value = kitDef.tone;
     input._drive.curve = driveCurve(kitDef.drive);
-    input.gain.value = this.s.volume;
+    input.gain.value = this.s.volume * (kitDef.level ?? 1);
     const sp = this.spBar;
     const perBeat = sp / this.transport.sig.beats;
     const stepLen = spb / perBeat;

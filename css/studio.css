@@ -84,7 +84,7 @@ html[data-theme='studio'] .card {
   box-shadow: 0 2px 0 #ffffff14 inset, 0 -2px 0 #0006 inset, 0 8px 18px #0008;
 }
 /* Brushed-aluminium faceplates (Teletronix / UREI) on alternating units */
-html[data-theme='studio'] .panels .card:nth-child(odd) {
+html[data-theme='studio'] .panels .card:is([data-tab='loop'], [data-tab='input'], [data-tab='samples']) {
   --text: #1d1d1b;
   --muted: #45443f;
   --line: #8f8e86;
@@ -97,8 +97,8 @@ html[data-theme='studio'] .panels .card:nth-child(odd) {
     linear-gradient(180deg, #d9d8d2, #bdbcb5 50%, #a9a8a1);
   box-shadow: 0 1px 0 #fff8 inset, 0 -2px 0 #0003 inset, 0 8px 18px #0009;
 }
-html[data-theme='studio'] .panels .card:nth-child(odd) .hint.lock { color: #8a2a12; }
-html[data-theme='studio'] .panels .card:nth-child(odd) .muted { color: var(--muted); }
+html[data-theme='studio'] .panels .card:is([data-tab='loop'], [data-tab='input'], [data-tab='samples']) .hint.lock { color: #8a2a12; }
+html[data-theme='studio'] .panels .card:is([data-tab='loop'], [data-tab='input'], [data-tab='samples']) .muted { color: var(--muted); }
 
 /* Engraved panel legends */
 html[data-theme='studio'] .card h2,
@@ -110,7 +110,7 @@ html[data-theme='studio'] .ed-row > label {
 }
 html[data-theme='studio'] .card h2 { font-size: 15px; font-weight: 600; color: var(--text); letter-spacing: 2px; }
 html[data-theme='studio'] .row > label { font-size: 12px; color: var(--text); opacity: 0.85; }
-html[data-theme='studio'] .panels .card:nth-child(odd) h2 { color: #8a1c14; } /* red Teletronix script */
+html[data-theme='studio'] .panels .card:is([data-tab='loop'], [data-tab='input'], [data-tab='samples']) h2 { color: #8a1c14; } /* red Teletronix script */
 
 /* Recessed windows for values */
 html[data-theme='studio'] select,
@@ -393,7 +393,21 @@ html[data-theme='studio'] .sy-key.down.white, html[data-theme='studio'] .sy-key.
 /* ---------- samples card (studio) ---------- */
 html[data-theme='studio'] .sp-wave { background: #0c0c0b; border-color: #000; box-shadow: inset 0 2px 6px #000; }
 html[data-theme='studio'] .sp-list li { background: #00000022; }
-html[data-theme='studio'] .panels .card:nth-child(odd) .sp-list li { background: #ffffff55; }
+html[data-theme='studio'] .panels .card:is([data-tab='loop'], [data-tab='input'], [data-tab='samples']) .sp-list li { background: #ffffff55; }
 html[data-theme='studio'] .sp-name { background: linear-gradient(#0c0c0b, #1b1b19); color: #ffcf7a; border-color: #000; }
 html[data-theme='studio'] .sp-import { font-family: var(--engrave); }
 html[data-theme='studio'] .sp-rec.on { background: radial-gradient(ellipse at 50% 30%, #ff6b5a, #c8261b 60%, #9c1810); color: #fff; border-color: #5e0e08; }
+
+/* ---------- settings tabs (studio): label-tape pushbuttons ---------- */
+html[data-theme='studio'] .tabs button {
+  background: linear-gradient(180deg, #f1efe8, #cfccc2); color: #1d1c19; border: 1px solid #6f6c63; border-radius: 3px;
+  box-shadow: 0 2px 0 #4c4a43, 0 3px 6px #0006, inset 0 1px 0 #fff;
+  font-family: var(--engrave); text-transform: uppercase; letter-spacing: 1px; font-size: 12px;
+}
+html[data-theme='studio'] .tabs button.active {
+  background: radial-gradient(ellipse at 50% 40%, #fff3c4, #ffc04a 55%, #e08a12); border-color: #8a5a10; color: #3a2200;
+  box-shadow: 0 2px 0 #6b4510, 0 0 14px #ffb34788, inset 0 1px 0 #fff8;
+}
+/* Sampled pads: blue caps with a waveform mark */
+html[data-theme='studio'] .dm-pad.sampled { background: linear-gradient(#24546a, #163646); color: #d8f6ff; border-color: #000; }
+html[data-theme='studio'] .dm-pad.sampled .full::before, html[data-theme='studio'] .dm-pad.sampled .short::before { color: #7fe0ff; }

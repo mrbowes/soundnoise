@@ -128,10 +128,36 @@ const K909 = {
   },
 };
 
+// Electronic / dance: big clicky kick, bright tight hats, roomy clap, zaps for the perc voices.
+const KDANCE = {
+  kick: (c, o, t, v) => {
+    osc(c, o, t, { f0: 165, f1: 43, sweep: 0.07, peak: v * 0.8, decay: 0.5 });
+    osc(c, o, t, { type: 'triangle', f0: 90, f1: 45, sweep: 0.05, peak: v * 0.22, decay: 0.25 });
+    hiss(c, o, t, { type: 'lowpass', freq: 7000, peak: v * 0.3, decay: 0.005 });
+  },
+  snare: (c, o, t, v) => {
+    osc(c, o, t, { type: 'triangle', f0: 230, f1: 175, peak: v * 0.4, decay: 0.09 });
+    hiss(c, o, t, { type: 'bandpass', freq: 2400, Q: 0.7, peak: v * 0.8, decay: 0.24 });
+  },
+  clap: (c, o, t, v) => {
+    clapBurst(c, o, t, v * 1.15, 1500);
+    hiss(c, o, t, { type: 'bandpass', freq: 1100, Q: 0.8, peak: v * 0.3, decay: 0.42, delay: 0.035 }); // room tail
+  },
+  rim: (c, o, t, v) => osc(c, o, t, { type: 'square', f0: 2600, f1: 500, sweep: 0.03, peak: v * 0.3, decay: 0.045 }),
+  chh: (c, o, t, v) => hiss(c, o, t, { freq: 9800, peak: v * 0.62, decay: 0.032 }),
+  ohh: (c, o, t, v) => {
+    hiss(c, o, t, { freq: 8200, peak: v * 0.5, decay: 0.24 });
+    metalHat(c, o, t, v * 0.18, 0.24);
+  },
+  ltom: (c, o, t, v) => osc(c, o, t, { f0: 240, f1: 70, sweep: 0.12, peak: v * 0.85, decay: 0.26 }),
+  htom: (c, o, t, v) => osc(c, o, t, { f0: 560, f1: 170, sweep: 0.08, peak: v * 0.7, decay: 0.16 }),
+};
+
 export const KITS = {
-  808: { name: '808', voices: K808, tone: 20000, drive: 0 },
-  909: { name: '909', voices: K909, tone: 20000, drive: 0 },
-  lofi: { name: 'Lo-fi', voices: K808, tone: 3200, drive: 0.6 },
+  808: { name: '808', voices: K808, tone: 20000, drive: 0, level: 0.85 },
+  909: { name: '909', voices: K909, tone: 20000, drive: 0, level: 0.95 },
+  lofi: { name: 'Lo-fi', voices: K808, tone: 3200, drive: 0.6, level: 0.32 },
+  dance: { name: 'Dance', voices: KDANCE, tone: 20000, drive: 0.12, level: 0.7 },
 };
 
 /** Saturation curve for the kit's output stage (0 = clean). */

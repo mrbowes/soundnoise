@@ -50,19 +50,18 @@
         </div>
         <p class="status" id="status" role="status"></p>
 
-        <div class="lanes" id="lanes" hidden>
-          <div class="lanes-inner">
-            <div class="playhead" hidden></div>
-          </div>
-        </div>
-        <p class="lanes-tip" id="lanesTip" hidden>Tap a layer to edit it · drag a waveform to move it in time</p>
-        <div class="editor" id="editor" hidden></div>
-        <div class="editor drum-editor" id="drumEditor" hidden></div>
-        <div class="editor synth-editor" id="synthEditor" hidden></div>
       </section>
 
       <section class="panels">
-        <div class="card" id="loopCard">
+        <nav class="tabs" id="tabs" role="tablist">
+          <button role="tab" data-tab="loop">Loop</button>
+          <button role="tab" data-tab="metronome">Metronome</button>
+          <button role="tab" data-tab="input">Input</button>
+          <button role="tab" data-tab="layers">Layers</button>
+          <button role="tab" data-tab="samples" data-feature="sampling">Samples</button>
+          <button role="tab" data-tab="midi">MIDI</button>
+        </nav>
+        <div class="card" id="loopCard" data-tab="loop">
           <h2>Loop</h2>
           <div class="row">
             <label>Mode</label>
@@ -102,7 +101,7 @@
           <p class="hint lock" id="lockHint" hidden>Tempo, bars and time signature are locked to the current loop. Clear to change them.</p>
         </div>
 
-        <div class="card">
+        <div class="card" data-tab="metronome">
           <h2>Metronome <label class="switch"><input type="checkbox" id="metroToggle" /><span></span></label></h2>
           <div class="row">
             <label for="soundSelect">Sound</label>
@@ -121,7 +120,7 @@
           </div>
         </div>
 
-        <div class="card">
+        <div class="card" data-tab="input">
           <h2>Input</h2>
           <div class="row">
             <label>Record from</label>
@@ -179,7 +178,7 @@
           <p class="hint mic-only" id="latencyHint"></p>
         </div>
 
-        <div class="card">
+        <div class="card" data-tab="layers">
           <h2>Layers</h2>
           <p class="hint">Edit, mute and move layers in the lanes under the pedal.</p>
           <div class="row">
@@ -197,14 +196,26 @@
           </div>
         </div>
 
-        <div class="card samples-card" id="samplesCard" data-feature="sampling"></div>
+        <div class="card samples-card" id="samplesCard" data-feature="sampling" data-tab="samples"></div>
 
-        <div class="card">
+        <div class="card" data-tab="midi">
           <h2>MIDI</h2>
           <p class="hint" id="midiStatus">Click “Connect” to use a MIDI keyboard or foot controller.</p>
           <div class="row"><label></label><button id="midiConnect" class="small">Connect MIDI</button></div>
           <table class="midi-map" id="midiMap"></table>
         </div>
+      </section>
+
+      <section class="workspace" id="workspace">
+        <div class="lanes" id="lanes" hidden>
+          <div class="lanes-inner">
+            <div class="playhead" hidden></div>
+          </div>
+        </div>
+        <p class="lanes-tip" id="lanesTip" hidden>Tap a layer to edit it · drag a waveform to move it in time</p>
+        <div class="editor" id="editor" hidden></div>
+        <div class="editor drum-editor" id="drumEditor" hidden></div>
+        <div class="editor synth-editor" id="synthEditor" hidden></div>
       </section>
     </main>
 
@@ -290,7 +301,7 @@
           <h3><span class="num">7</span> Drum machine</h3>
           <ol>
             <li>In <b>Input</b>, set <b>Record from</b> to <b>Drums</b>. A drum lane appears under the pedal and the drum editor opens.</li>
-            <li>Pick a <b>Kit</b> (808, 909, Lo-fi) and a <b>Preset</b> to start from, or tap steps yourself: once for a hit, twice for an accent, three times to clear.</li>
+            <li>Pick a <b>Kit</b> (808, 909, Lo-fi, Dance) and a <b>Preset</b> to start from, or tap steps yourself: once for a hit, twice for an accent, three times to clear.</li>
             <li>Press <b>▶ Play</b> to hear it. Add <b>Swing</b> for a shuffle. <b>Each bar</b> lets you write a different bar (e.g. a fill at the end), with <b>Copy to all bars</b> to start from the first.</li>
             <li>Record over it: switch back to <b>Mic</b> and tap the pedal, or tap <b>Start a loop from this beat</b> to make the beat itself your first layer.</li>
             <li>Once a loop exists, the pattern plays along with it and stays editable. <b>Bounce to layer</b> turns it into a normal layer you can move, reverse or download.</li>
@@ -317,7 +328,7 @@
             <li>Drag the white handles on the waveform to trim. The app guesses the sample's <b>Root note</b>; correct it if needed so it plays in tune.</li>
             <li><b>Plays: Once</b> for hits and plucks, or <b>Loop while held</b> for pads and drones (the shaded part repeats while a key is down).</li>
             <li><b>Play it on the synth keys</b> to play melodies and chords with it. Higher notes play faster and shorter, like a classic sampler. The synth's filter, attack and release still apply.</li>
-            <li><b>Put on pad</b> to replace one drum sound, or <b>Chop to pads</b> to cut a longer recording (like a drum break) into 8 pieces, at each hit or evenly. Pads with a sample show a ◆; <b>Back to kit sounds</b> in the drum editor undoes it.</li>
+            <li><b>Put on pad</b> to replace one drum sound, or <b>Chop to pads</b> to cut a longer recording (like a drum break) into 8 pieces, at each hit or evenly. Pads with a sample turn blue with a ∿ mark (and show the sample's name on wider screens); <b>Back to kit sounds</b> in the drum editor undoes it.</li>
             <li>Samples are saved in this browser only. Keep the original files somewhere safe.</li>
           </ol>
         </section>
