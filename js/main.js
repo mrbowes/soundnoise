@@ -21,6 +21,10 @@ import { DrumMachine, setDrumSampleResolver } from './instruments/drums.js';
 import { SampleLibrary } from './instruments/samples.js';
 import { setSampleResolver } from './instruments/synth-engine.js';
 import { SamplePanel } from './ui/sample-panel.js';
+import { SongStore } from './song/store.js';
+import { renderSong, normalize } from './song/render.js';
+import { SongPlayer } from './song/player.js';
+import { Arranger, fmtBpm } from './ui/arranger.js';
 import { Synth } from './instruments/synth.js';
 import { SynthEditor } from './ui/synth-editor.js';
 import { clamp, mod } from './util.js';
@@ -56,6 +60,11 @@ const instList = Object.values(INSTRUMENTS);
 const library = new SampleLibrary({ engine, persist: FEATURES.persistence && FEATURES.sampling });
 setSampleResolver((ctx, id) => library.resolve(ctx, id));
 setDrumSampleResolver((ctx, id) => library.resolve(ctx, id));
+
+// Songs (full edition): the loop station edits the current part of the current song.
+const songs = FEATURES.arranger ? new SongStore({ persist: FEATURES.persistence }) : null;
+const player = new SongPlayer(engine);
+let switching = false; // true while a part is being loaded, so the empty station isn't saved over it
 const editor = new LayerEditor(document.querySelector('#editor'), { looper, transport, settings, onClose: () => lanes.select(null) });
 const drumEditor = new DrumEditor(document.querySelector('#drumEditor'), {
   drums,
@@ -93,7 +102,7 @@ transport.setSignature(settings.get('sig'));
 transport.setTempo(settings.get('bpm'));
 
 // Exposed for debugging in the console.
-window.soundnoise = { settings, engine, capture, input, transport, metronome, looper, drums, synth, library };
+window.soundnoise = { settings, engine, capture, input, transport, metronome, looper, drums, synth, library, songs, player };
 
 let audioReady = false;
 let savedSession = null;
@@ -163,7 +172,7 @@ function updateLatency() {
 /** When nothing is recorded, the clock only runs if the metronome is on or the drum pattern is playing. */
 function syncTransport() {
   if (!audioReady || looper.state !== 'empty') return;
-  const want = settings.get('metronome.enabled') || instList.some((i) => i.obj.enabled && i.obj.playing);
+  const want = !player.playing && (settings.get('metronome.enabled') || instList.some((i) => i.obj.enabled && i.obj.playing));
   if (want && !transport.running) transport.start(engine.now + 0.05, 0);
   else if (!want && transport.running) transport.stop();
 }
@@ -226,6 +235,7 @@ function renderSource() {
 
 async function togglePreview(id) {
   await ensureAudio();
+  if (player.playing) player.stop();
   const obj = INSTRUMENTS[id].obj;
   obj.setPlaying(!obj.playing);
   syncTransport();
@@ -433,6 +443,7 @@ async function guarded(fn) {
 const doTap = () =>
   guarded(async () => {
     await ensureAudio();
+    if (player.playing) player.stop();
     if (!activeInstrument() && (looper.state === 'empty' || looper.state === 'playing') && !input.active) await enableInput();
     looper.tap();
   });
@@ -491,7 +502,7 @@ function setHoldRing(kind, p) {
 }
 
 function setBpm(v) {
-  if (transport.locked) return;
+  if (transport.locked || songs?.tempoLocked) return;
   v = clamp(Math.round(v), 40, 240);
   settings.set('bpm', v);
   transport.setTempo(v);
@@ -868,10 +879,14 @@ function render() {
   $('#clearBtn').disabled = s === 'empty';
 
   const locked = looper.hasLoop || s === 'armed' || s === 'recording' || !!savedSession;
-  for (const el of document.querySelectorAll('#modeSeg button, #barsSeg button, #sigSelect, #bpmInput, #bpmDown, #bpmUp, #tapBtn, #countInSelect')) {
-    el.disabled = locked;
-  }
-  $('#lockHint').hidden = !(looper.hasLoop || savedSession);
+  const songLock = !!songs?.tempoLocked; // a song keeps one tempo; parts may still differ in length
+  for (const el of document.querySelectorAll('#modeSeg button, #barsSeg button, #countInSelect')) el.disabled = locked;
+  for (const el of document.querySelectorAll('#sigSelect, #bpmInput, #bpmDown, #bpmUp, #tapBtn')) el.disabled = locked || songLock;
+  $('#lockHint').hidden = !(looper.hasLoop || savedSession || songLock);
+  $('#lockHint').textContent =
+    looper.hasLoop || savedSession
+      ? 'Tempo, bars and time signature are locked to the current loop. Clear to change them.'
+      : `Tempo and time signature are set by this song (${fmtBpm(songs.song.bpm)} BPM, ${songs.song.sig}). Each part can have its own number of bars.`;
   for (const b of $('#modeSeg').children) b.classList.toggle('active', b.dataset.value === mode);
   const bars = looper.hasLoop ? looper.bars : settings.get('bars');
   for (const b of $('#barsSeg').children) b.classList.toggle('active', Number(b.dataset.value) === bars);
@@ -883,8 +898,8 @@ function render() {
       : 'Recording starts the instant you tap; tap again to end. The tempo adjusts so the loop is a whole number of bars.';
   sigSelect.value = looper.hasLoop ? transport.sigName : settings.get('sig');
   const bpm = transport.locked ? transport.bpm : settings.get('bpm');
-  if (document.activeElement !== $('#bpmInput')) $('#bpmInput').value = transport.locked ? bpm.toFixed(1).replace(/\.0$/, '') : bpm;
-  $('#tempoReadout').textContent = `${transport.locked ? bpm.toFixed(1).replace(/\.0$/, '') : bpm} BPM · ${sigSelect.value}`;
+  if (document.activeElement !== $('#bpmInput')) $('#bpmInput').value = fmtBpm(bpm);
+  $('#tempoReadout').textContent = `${fmtBpm(bpm)} BPM · ${sigSelect.value}`;
   $('#countInSelect').value = settings.get('countIn');
 
   const m = settings.get('metronome');
@@ -985,6 +1000,8 @@ function draw() {
   }
   $('#barReadout').textContent = readout;
 
+  if (songs && settings.get('ui.view') === 'song') arranger.drawPlayhead();
+
   // Input meter
   $('#meterFill').style.width = `${Math.min(100, Math.sqrt(capture.level) * 100)}%`;
   capture.level *= 0.92;
@@ -993,6 +1010,7 @@ function draw() {
 // ---------------------------------------------------------------- persistence
 let saveTimer = null;
 looper.addEventListener('saved-state-changed', () => {
+  if (songs) return savePart({ audio: true });
   if (!FEATURES.persistence) return;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
@@ -1011,6 +1029,7 @@ for (const { obj } of instList) {
   obj.addEventListener('change', () => {
     lanes.sync();
     syncTransport();
+    savePart();
   });
 }
 $('#sourceSeg').addEventListener('click', (e) => {
@@ -1023,6 +1042,228 @@ looper.addEventListener('layers', () => {
   render();
 });
 
+// ---------------------------------------------------------------- songs & parts
+/** The loop station's state, as saved into the current part. */
+function workspaceSnapshot(withAudio) {
+  return {
+    ...(withAudio ? { session: looper.serialize() } : {}),
+    drums: drums.snapshot(),
+    synth: synth.snapshot(),
+    bars: looper.hasLoop ? looper.bars : settings.get('bars'),
+  };
+}
+
+/** Save the loop station into the current part (linked: every block using it updates). */
+function savePart({ audio = false } = {}) {
+  if (!songs || switching || !songs.currentPart) return;
+  if (savedSession) audio = false; // the part's loop isn't loaded into the station yet: keep its saved audio
+  songs.updatePart(songs.currentPart.id, workspaceSnapshot(audio), { audio });
+  // The first recorded loop sets the song's tempo and time signature.
+  if (looper.hasLoop && !songs.tempoLocked) songs.setSongTempo(transport.bpm, transport.sigName);
+  applySongTempo();
+}
+
+/** A song keeps one tempo: apply it to the station whenever no loop is holding the clock. */
+function applySongTempo() {
+  if (!songs) return;
+  looper.songTempoLocked = songs.tempoLocked;
+  if (songs.tempoLocked && !transport.locked && songs.song.sig) {
+    transport.setSignature(songs.song.sig);
+    transport.setTempo(songs.song.bpm);
+    if (settings.get('sig') !== songs.song.sig) settings.set('sig', songs.song.sig);
+    if (settings.get('bpm') !== songs.song.bpm) settings.set('bpm', songs.song.bpm);
+  }
+  render();
+}
+
+/** Load the current song's current part into the loop station (nothing is saved meanwhile). */
+async function loadCurrentPart() {
+  player.stop();
+  switching = true;
+  try {
+    if (looper.state !== 'empty') looper.clear();
+    savedSession = null;
+    let part = songs.currentPart || songs.parts[0];
+    if (!part) part = songs.createPart({ bars: settings.get('bars') });
+    if (songs.song.currentPartId !== part.id) songs.setCurrentPart(part.id);
+    drums.loadState(part.drums);
+    synth.loadState(part.synth);
+    if (part.session) {
+      if (audioReady) await looper.restore(part.session);
+      else savedSession = part.session;
+    } else if (part.bars) settings.set('bars', part.bars);
+    settings.set('song.current', songs.song.id);
+  } finally {
+    switching = false;
+  }
+  lanes.select(null);
+  lanes.sync();
+  applySongTempo();
+  syncTransport();
+  renderPartBar();
+  arranger?.render();
+}
+
+/** Save what's in the station, then switch parts. */
+async function openPart(id) {
+  if (songs.currentPart && !savedSession) songs.updatePart(songs.currentPart.id, workspaceSnapshot(true), { audio: true });
+  await songs.flush();
+  songs.setCurrentPart(id);
+  await loadCurrentPart();
+}
+
+async function newPart() {
+  const name = prompt('Name for the new part (e.g. Verse, Chorus):', `Part ${songs.parts.length + 1}`);
+  if (!name) return;
+  const part = songs.createPart({ name: name.trim(), bars: settings.get('bars') });
+  await openPart(part.id);
+  setView('loop');
+  showStatus(`“${part.name}” is ready in the loop station. Record it, or write drums and synth for it.`);
+}
+
+async function deletePart(id) {
+  const wasCurrent = songs.song.currentPartId === id;
+  songs.deletePart(id);
+  if (wasCurrent) {
+    songs.setCurrentPart((songs.parts[0] || songs.createPart({ bars: settings.get('bars') })).id);
+    await loadCurrentPart();
+  }
+}
+
+async function selectSong(id) {
+  if (songs.currentPart && !savedSession) songs.updatePart(songs.currentPart.id, workspaceSnapshot(true), { audio: true });
+  await songs.selectSong(id);
+  await loadCurrentPart();
+}
+
+async function newSong(name) {
+  if (songs.currentPart && !savedSession) songs.updatePart(songs.currentPart.id, workspaceSnapshot(true), { audio: true });
+  await songs.flush();
+  await songs.createSong(name);
+  transport.unlock();
+  await loadCurrentPart();
+  showStatus(`New song “${name}”. Record its first part in the loop station.`);
+}
+
+async function deleteSong(id) {
+  const wasCurrent = songs.song.id === id;
+  await songs.deleteSong(id);
+  if (!wasCurrent) return arranger.render();
+  if (songs.songs.length) await songs.selectSong(songs.songs[0].id);
+  else await songs.createSong('Song 1');
+  await loadCurrentPart();
+}
+
+function renderPartBar() {
+  if (!songs?.song) return;
+  const sel = $('#partSelect');
+  sel.innerHTML = '';
+  for (const p of songs.parts) sel.add(new Option(p.name, p.id));
+  sel.value = songs.song.currentPartId;
+  $('#songName').textContent = songs.song.name;
+}
+
+// Song playback: the arrangement is rendered (parts are cached) and played as one buffer.
+let rerenderT = null;
+async function renderCurrentSong() {
+  const sig = songs.song.sig || transport.sigName;
+  const spb = songs.song.bpm ? 60 / songs.song.bpm : transport.spb;
+  return renderSong(songs.layout(), {
+    sr: engine.sampleRate,
+    spb,
+    beats: SIGNATURES[sig].beats,
+    instruments: { drums, synth },
+    partBars: (p) => songs.partBars(p),
+  });
+}
+
+async function playSong({ restart = false } = {}) {
+  if (player.playing && !restart) return player.stop();
+  await ensureAudio();
+  if (looper.isPlaying || looper.state === 'armed' || looper.state === 'recording') looper.stop();
+  for (const { obj } of instList) if (obj.playing) obj.setPlaying(false);
+  transport.stop();
+  if (songs.currentPart && !savedSession) songs.updatePart(songs.currentPart.id, workspaceSnapshot(true), { audio: true });
+  arranger.preparing = true;
+  arranger.render();
+  try {
+    player.setRender(await renderCurrentSong());
+  } finally {
+    arranger.preparing = false;
+  }
+  const from = restart ? player.position : player.offset >= player.duration - 0.05 ? 0 : player.offset;
+  player.play(from, arranger.loopRange());
+}
+
+async function downloadSong() {
+  await ensureAudio();
+  if (songs.currentPart && !savedSession) songs.updatePart(songs.currentPart.id, workspaceSnapshot(true), { audio: true });
+  showStatus('Rendering the song…');
+  const r = await renderCurrentSong();
+  const blob = encodeWav(normalize([r.L, r.R]), r.sampleRate);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `${songs.song.name.replace(/[^\p{L}\p{N} _.-]/gu, '').trim() || 'song'}.wav`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  showStatus(`Downloaded ${a.download} (${Math.round(r.frames / r.sampleRate)} s).`);
+}
+
+const arranger = songs
+  ? new Arranger(document.querySelector('#arranger'), {
+      store: songs,
+      player,
+      onNewSong: (name) => guarded(() => newSong(name)),
+      onSelectSong: (id) => guarded(() => selectSong(id)),
+      onDeleteSong: (id) => guarded(() => deleteSong(id)),
+      onEditPart: (id) =>
+        guarded(async () => {
+          await openPart(id);
+          setView('loop');
+        }),
+      onNewPart: () => guarded(newPart),
+      onDeletePart: (id) => guarded(() => deletePart(id)),
+      onPlay: (opts) => guarded(() => playSong(opts)),
+      onDownload: () => guarded(downloadSong),
+    })
+  : null;
+
+if (songs) {
+  // Editing the song while it plays: re-render and keep playing from the same spot.
+  songs.addEventListener('change', (e) => {
+    renderPartBar();
+    if (e.detail === 'songs' || e.detail === 'parts') render();
+    if (!player.playing || !['arrangement', 'part-data', 'parts'].includes(e.detail)) return;
+    clearTimeout(rerenderT);
+    rerenderT = setTimeout(() => guarded(async () => player.setRender(await renderCurrentSong())), 350);
+  });
+  player.addEventListener('change', () => syncTransport());
+  $('#viewSeg').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-view]');
+    if (b) setView(b.dataset.view);
+  });
+  $('#partSelect').addEventListener('change', (e) => guarded(() => openPart(e.target.value)));
+  $('#newPartBtn').addEventListener('click', () => guarded(newPart));
+  $('#renamePartBtn').addEventListener('click', () => {
+    const p = songs.currentPart;
+    const name = p && prompt('Rename part:', p.name);
+    if (name) songs.renamePart(p.id, name.trim());
+  });
+}
+
+function setView(view) {
+  if (!songs) return;
+  settings.set('ui.view', view);
+  const song = view === 'song';
+  $('#workspace').classList.toggle('song-view', song);
+  $('#arranger').hidden = !song;
+  for (const b of $('#viewSeg').children) b.classList.toggle('active', b.dataset.view === view);
+  if (song) {
+    lanes.select(null);
+    arranger.render();
+  }
+}
+
 // ---------------------------------------------------------------- boot
 document.querySelectorAll('[data-feature]').forEach((el) => (el.hidden = !FEATURES[el.dataset.feature]));
 $('#edition').textContent = EDITION === 'full' ? 'full' : 'base';
@@ -1031,7 +1272,22 @@ $('#version').textContent = `v${VERSION}`;
 
 (async () => {
   if (FEATURES.sampling) await library.load();
-  if (FEATURES.persistence) {
+  if (songs) {
+    await songs.load();
+    if (!songs.songs.length) {
+      // First run with songs: the loop you already had becomes Part 1 of Song 1.
+      const legacy = FEATURES.persistence ? await storage.loadSession() : null;
+      const session = legacy?.layers?.length ? legacy : null;
+      await songs.createSong('Song 1', { firstPart: { name: 'Part 1', session, drums: drums.snapshot(), synth: synth.snapshot(), bars: session?.bars || settings.get('bars') } });
+      if (session) songs.setSongTempo(60 / session.spb, session.sig);
+    } else {
+      const want = settings.get('song.current');
+      await songs.selectSong(songs.songs.some((x) => x.id === want) ? want : songs.songs[0].id);
+    }
+    await loadCurrentPart();
+    if (savedSession) showStatus(`“${songs.currentPart.name}” from “${songs.song.name}” is ready. Tap the pedal to play it.`);
+    setView(settings.get('ui.view') || 'loop');
+  } else if (FEATURES.persistence) {
     const s = await storage.loadSession();
     if (s?.layers?.length) {
       savedSession = s;

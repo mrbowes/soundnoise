@@ -207,6 +207,16 @@
       </section>
 
       <section class="workspace" id="workspace">
+        <div class="viewbar" data-feature="arranger">
+          <div class="seg" id="viewSeg"><button data-view="loop">Loop station</button><button data-view="song">Song</button></div>
+          <div class="partbar">
+            <span class="muted"><span id="songName"></span> ·</span>
+            <label class="dm-field">Part <select id="partSelect"></select></label>
+            <button class="small" id="newPartBtn">+ New part</button>
+            <button class="small" id="renamePartBtn">Rename</button>
+          </div>
+        </div>
+        <div class="arranger" id="arranger" hidden></div>
         <div class="lanes" id="lanes" hidden>
           <div class="lanes-inner">
             <div class="playhead" hidden></div>
@@ -236,7 +246,7 @@
         <form method="dialog"><button class="ghost" aria-label="Close">✕</button></form>
       </div>
       <nav class="guide-toc">
-        <a href="#g-setup">Set up</a><a href="#g-first">First loop</a><a href="#g-layers">Layers</a><a href="#g-stop">Stop &amp; clear</a><a href="#g-modes">Bar vs Free</a><a href="#g-timing">Timing</a><a href="#g-drums">Drums</a><a href="#g-synth">Synth</a><a href="#g-samples">Samples</a><a href="#g-midi">MIDI pedal</a><a href="#g-tips">Tips</a>
+        <a href="#g-setup">Set up</a><a href="#g-first">First loop</a><a href="#g-layers">Layers</a><a href="#g-stop">Stop &amp; clear</a><a href="#g-modes">Bar vs Free</a><a href="#g-timing">Timing</a><a href="#g-drums">Drums</a><a href="#g-synth">Synth</a><a href="#g-samples">Samples</a><a href="#g-songs">Songs</a><a href="#g-midi">MIDI pedal</a><a href="#g-tips">Tips</a>
       </nav>
       <div class="guide-body">
         <section id="g-setup">
@@ -333,8 +343,21 @@
           </ol>
         </section>
 
+        <section id="g-songs">
+          <h3><span class="num">10</span> Build a song</h3>
+          <ol>
+            <li>Above the lanes, the <b>Part</b> menu shows which part of which song the loop station is editing. Everything you record or change is saved into that part automatically.</li>
+            <li>Press <b>+ New part</b>, name it (Verse, Chorus…) and record it. The first recording sets the song's tempo and time signature; parts can have different numbers of bars.</li>
+            <li>Switch to <b>Song</b>. Select a part and press <b>Add to song</b>; repeat to build the order. Drag blocks to reorder them, or use ◀ Move ▶.</li>
+            <li>Tap a block to set its <b>Repeats</b>, or to switch layers off <b>just in that block</b> (e.g. no drums in the first verse).</li>
+            <li>Parts are linked: edit a part in the loop station and every block that uses it changes. Use <b>Duplicate</b> on a part to make a variation instead.</li>
+            <li><b>▶ Play song</b> to hear it, click the timeline to jump, <b>⟲ Loop selected block</b> to repeat one section, and <b>↓ Download song</b> for a WAV of the whole thing.</li>
+            <li>The <b>Song</b> menu switches between songs; <b>+ New song</b> starts another.</li>
+          </ol>
+        </section>
+
         <section id="g-midi">
-          <h3><span class="num">10</span> Use a MIDI keyboard or foot pedal</h3>
+          <h3><span class="num">11</span> Use a MIDI keyboard or foot pedal</h3>
           <ol>
             <li>Plug in your keyboard or controller by USB, then click <b>Connect MIDI</b> in the MIDI panel.</li>
             <li>A <b>sustain pedal</b> plugged into your keyboard works as the looper pedal right away: tap, double-tap and hold all work with your foot.</li>
@@ -343,7 +366,7 @@
         </section>
 
         <section id="g-tips">
-          <h3><span class="num">11</span> Tips</h3>
+          <h3><span class="num">12</span> Tips</h3>
           <ul>
             <li><b>Space bar</b> works exactly like the pedal. See <b>Shortcuts</b> for the rest.</li>
             <li><b>iPhone / iPad:</b> tap anywhere once to wake up the audio. If it's still silent, turn the volume up; on iOS before 17, flip off the silent switch. Every iPhone browser uses Safari's audio engine, so MIDI isn't available there.</li>

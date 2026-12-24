@@ -419,6 +419,40 @@ export class Synth extends EventTarget {
     return data;
   }
 
+  // ---------- song parts ----------
+  snapshot() {
+    return structuredClone(this.s);
+  }
+
+  /** Load a part's synth state (or blank notes that keep the current sound, key and scale). */
+  loadState(state) {
+    const base = defaults(stepsPerBar(this.transport));
+    if (state) this.s = { ...base, ...structuredClone(state) };
+    else this.s = { ...base, enabled: this.s.enabled, volume: this.s.volume, preset: this.s.preset, params: { ...this.s.params }, root: this.s.root, scale: this.s.scale, octave: this.s.octave };
+    this.playing = false;
+    this.hush();
+    this.allNotesOff();
+    this._index = null;
+    this._applyVolume();
+    this._changed();
+  }
+
+  /** Render with another part's state, without disturbing the live pattern. */
+  renderWith(state, opts) {
+    const saved = this.s;
+    const savedBars = this.getBars;
+    this.s = { ...defaults(stepsPerBar(this.transport)), ...state };
+    this._index = null;
+    this.getBars = () => opts.bars;
+    try {
+      return this.render(opts); // schedules synchronously, then awaits the offline render
+    } finally {
+      this.s = saved;
+      this._index = null;
+      this.getBars = savedBars;
+    }
+  }
+
   // ---------- lane picture: a mini piano roll ----------
   drawLane(g, w, h, bars, color) {
     const sp = this.spBar;

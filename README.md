@@ -74,6 +74,16 @@ A small **sample library** (12 clips, ≤10 s each, mono, normalised), imported 
 
 Code: `js/instruments/samples.js` (library, analysis), `js/ui/sample-panel.js`; playback in `synth-engine.js` (`startSampleVoice`) and `drums.js` (`playSlice`).
 
+## Songs & arranger (full edition)
+
+- **Song list:** several named songs, each with one tempo + time signature (set by its first recording), its parts and an arrangement.
+- **Parts:** the loop station always edits the song's *current part* (Part menu above the lanes) and saves into it automatically: recorded layers with their edits, plus that part's drum and synth patterns. New / rename / duplicate / delete parts; parts can differ in length.
+- **Arranger (Song view):** a bar timeline of blocks (part × repeats). Drag to reorder, set repeats, and switch individual layers or instrument patterns off per block. Blocks are linked to their part, so editing a part updates every block.
+- **Playback & export:** the arrangement is rendered offline (each part's components cached until it changes) and played as one buffer, with seeking and loop-a-block; edits made while it plays re-render in place. **Download song** gives a stereo WAV.
+- Storage (IndexedDB v3): `songs`, `parts` (settings + patterns), `partAudio` (loop audio). A loop saved before songs existed is migrated into Song 1 / Part 1.
+
+Code: `js/song/store.js`, `js/song/render.js`, `js/song/player.js`, `js/ui/arranger.js`.
+
 ## Studio look
 
 The **Studio** link in the footer switches to a vintage recording-studio skin: brushed-aluminium and navy rack units with screws, an amber VU-meter pedal, illuminated pushbuttons, knob-cap sliders and LEDs. The choice is remembered. Styles live in `css/studio.css`, scoped to `html[data-theme="studio"]`.

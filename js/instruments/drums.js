@@ -366,6 +366,36 @@ export class DrumMachine extends EventTarget {
     return data;
   }
 
+  // ---------- song parts ----------
+  snapshot() {
+    return structuredClone(this.s);
+  }
+
+  /** Load a part's drum state (or a blank pattern that keeps the current kit and sound). */
+  loadState(state) {
+    const base = defaults(stepsPerBar(this.transport));
+    if (state) this.s = { ...base, ...structuredClone(state) };
+    else this.s = { ...base, enabled: this.s.enabled, kit: this.s.kit, volume: this.s.volume, swing: this.s.swing };
+    this.playing = false;
+    this.hush();
+    this._applyKit();
+    this._changed();
+  }
+
+  /** Render with another part's state, without disturbing the live pattern. */
+  renderWith(state, opts) {
+    const saved = this.s;
+    const savedBars = this.getBars;
+    this.s = { ...defaults(stepsPerBar(this.transport)), ...state };
+    this.getBars = () => opts.bars;
+    try {
+      return this.render(opts); // schedules synchronously, then awaits the offline render
+    } finally {
+      this.s = saved;
+      this.getBars = savedBars;
+    }
+  }
+
   // ---------- lane picture ----------
   drawLane(g, w, h, bars, color) {
     const sp = this.spBar;

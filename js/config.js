@@ -16,6 +16,7 @@ const EDITIONS = {
     drums: true,           // drum machine (step sequencer + live pads)
     synth: true,           // synth sequencer (chords) + live keys
     sampling: false,       // sample library (full edition): your own sounds on synth keys and drum pads
+    arranger: false,       // songs: several named loops (parts) arranged into a song
   },
   full: {
     inputSelection: true,
@@ -26,6 +27,7 @@ const EDITIONS = {
     drums: true,
     synth: true,
     sampling: true,
+    arranger: true,
   },
 };
 
@@ -35,4 +37,4 @@ export const FEATURES = EDITIONS[EDITION];
 
 // App version, shown in the header. Bump with each release:
 // patch (0.5.1) for fixes, minor (0.6.0) for new features.
-export const VERSION = '0.10.1';
+export const VERSION = '0.11.0';

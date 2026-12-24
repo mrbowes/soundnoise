@@ -20,6 +20,7 @@
 import { mod } from './util.js';
 
 let nextId = 1;
+const newUid = () => 'L' + Math.random().toString(36).slice(2, 10);
 
 const defaultEdits = () => ({ volume: 1, muted: false, solo: false, pan: 0, offset: 0, reversed: false });
 
@@ -42,6 +43,7 @@ export class Looper extends EventTarget {
     this.events = [];
     this.latency = 0.02;
     this.lastHold = null; // 'undo' | 'redo' (pedal hold toggles)
+    this.songTempoLocked = false; // set by the app when the current song's tempo is fixed
   }
 
   // ---------- helpers ----------
@@ -166,7 +168,12 @@ export class Looper extends EventTarget {
     if (!take || this.state !== 'recording') return;
     const now = this.now;
     const t = this.transport;
-    if (this.settings.get('mode') === 'free') {
+    if (this.settings.get('mode') === 'free' && this.songTempoLocked) {
+      // The song's tempo is fixed: close on the nearest bar line at that tempo instead.
+      const bars = Math.max(1, Math.round((now - take.S) / t.barLen));
+      if (now - take.S < 0.25) return this.cancelRecording();
+      this._closeBase(take.S + bars * t.barLen, bars);
+    } else if (this.settings.get('mode') === 'free') {
       // Exact length as tapped; tempo adjusts so the loop is a whole number of bars.
       const L = now - take.S;
       if (L < 0.25) return this.cancelRecording();
@@ -372,6 +379,7 @@ export class Looper extends EventTarget {
     gain.connect(panner).connect(this.engine.loopBus);
     return {
       id: nextId++,
+      uid: newUid(), // lasting id (saved), so song blocks can switch this layer off
       name,
       gain,
       panner,
@@ -581,6 +589,7 @@ export class Looper extends EventTarget {
       layers: this.layers
         .filter((l) => !l.pending && l.data)
         .map((l) => ({
+          uid: l.uid,
           name: l.name,
           volume: l.volume,
           muted: l.muted,
@@ -611,6 +620,7 @@ export class Looper extends EventTarget {
         data = fixed;
       }
       const layer = this._newLayer(s.name);
+      if (s.uid) layer.uid = s.uid;
       layer.data = data;
       layer.volume = s.volume ?? 1;
       layer.muted = !!s.muted;
