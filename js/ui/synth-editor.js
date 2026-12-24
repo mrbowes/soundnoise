@@ -76,7 +76,9 @@ export class SynthEditor {
       plen: q('.sy-plen'), pager: q('.sy-pager'), barLabel: q('.sy-barlabel'), grid: q('.sy-grid'), keys: q('.sy-keys'),
       bounce: q('.sy-bounce'), note: q('.sy-note'), glideRow: q('.sy-glide-row'),
     };
-    for (const [k, v] of Object.entries(SYNTH_PRESETS)) this.$.preset.add(new Option(v.name, k));
+    for (const [k, v] of Object.entries(SYNTH_PRESETS)) if (!v.hidden) this.$.preset.add(new Option(v.name, k));
+    this.$.samplesGroup = document.createElement('optgroup');
+    this.$.samplesGroup.label = 'Your samples';
     NOTE_NAMES.forEach((n, i) => this.$.root.add(new Option(n, i)));
     for (const [k, v] of Object.entries(SCALES)) this.$.scale.add(new Option(v.name, k));
     for (const [k, v] of Object.entries(WAVES)) {
@@ -130,6 +132,16 @@ export class SynthEditor {
     synth.addEventListener('key', (e) => this._lightKey(e.detail.midi, e.detail.down));
   }
 
+  /** Refresh the "Your samples" entries in the Sound menu. */
+  setSamples(items) {
+    const g = this.$.samplesGroup;
+    g.innerHTML = '';
+    for (const it of items) g.append(new Option(`Sample: ${it.name}`, `sample:${it.id}`));
+    if (items.length && !g.parentNode) this.$.preset.append(g);
+    if (!items.length) g.remove();
+    if (this.open_) this.render();
+  }
+
   open(on) {
     this.open_ = on;
     this.el.hidden = !on;
@@ -146,7 +158,7 @@ export class SynthEditor {
     const sy = this.synth;
     const p = sy.s.params;
     const $ = this.$;
-    $.preset.value = sy.s.preset || '';
+    $.preset.value = [...$.preset.options].some((o) => o.value === sy.s.preset) ? sy.s.preset : '';
     $.octVal.textContent = sy.s.octave > 0 ? `+${sy.s.octave}` : String(sy.s.octave);
     $.root.value = sy.s.root;
     $.scale.value = sy.s.scale;

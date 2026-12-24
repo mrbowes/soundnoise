@@ -125,6 +125,7 @@ html[data-theme='studio'] input[type='number'] {
 
 /* ---------- illuminated square pushbuttons ---------- */
 html[data-theme='studio'] button.small,
+html[data-theme='studio'] .sp-import,
 html[data-theme='studio'] .seg button,
 html[data-theme='studio'] .tbtn,
 html[data-theme='studio'] dialog button {
@@ -388,3 +389,11 @@ html[data-theme='studio'] .sy-key.down.white, html[data-theme='studio'] .sy-key.
   html[data-theme='studio'] .version { display: none; }
   html[data-theme='studio'] .top { gap: 8px; }
 }
+
+/* ---------- samples card (studio) ---------- */
+html[data-theme='studio'] .sp-wave { background: #0c0c0b; border-color: #000; box-shadow: inset 0 2px 6px #000; }
+html[data-theme='studio'] .sp-list li { background: #00000022; }
+html[data-theme='studio'] .panels .card:nth-child(odd) .sp-list li { background: #ffffff55; }
+html[data-theme='studio'] .sp-name { background: linear-gradient(#0c0c0b, #1b1b19); color: #ffcf7a; border-color: #000; }
+html[data-theme='studio'] .sp-import { font-family: var(--engrave); }
+html[data-theme='studio'] .sp-rec.on { background: radial-gradient(ellipse at 50% 30%, #ff6b5a, #c8261b 60%, #9c1810); color: #fff; border-color: #5e0e08; }

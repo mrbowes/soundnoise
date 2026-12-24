@@ -17,7 +17,10 @@ import { startTicker } from './ticker.js';
 import { Lanes } from './ui/lanes.js';
 import { LayerEditor } from './ui/layer-editor.js';
 import { DrumEditor } from './ui/drum-editor.js';
-import { DrumMachine } from './instruments/drums.js';
+import { DrumMachine, setDrumSampleResolver } from './instruments/drums.js';
+import { SampleLibrary } from './instruments/samples.js';
+import { setSampleResolver } from './instruments/synth-engine.js';
+import { SamplePanel } from './ui/sample-panel.js';
 import { Synth } from './instruments/synth.js';
 import { SynthEditor } from './ui/synth-editor.js';
 import { clamp, mod } from './util.js';
@@ -48,6 +51,11 @@ const INSTRUMENTS = {
   synth: { id: 'synth', label: 'Synth', color: '#5ec8ff', obj: synth, layerName: 'Synth layer' },
 };
 const instList = Object.values(INSTRUMENTS);
+
+// Sample library (full edition). Instruments look samples up through these resolvers.
+const library = new SampleLibrary({ engine, persist: FEATURES.persistence && FEATURES.sampling });
+setSampleResolver((ctx, id) => library.resolve(ctx, id));
+setDrumSampleResolver((ctx, id) => library.resolve(ctx, id));
 const editor = new LayerEditor(document.querySelector('#editor'), { looper, transport, settings, onClose: () => lanes.select(null) });
 const drumEditor = new DrumEditor(document.querySelector('#drumEditor'), {
   drums,
@@ -85,7 +93,7 @@ transport.setSignature(settings.get('sig'));
 transport.setTempo(settings.get('bpm'));
 
 // Exposed for debugging in the console.
-window.soundnoise = { settings, engine, capture, input, transport, metronome, looper, drums, synth };
+window.soundnoise = { settings, engine, capture, input, transport, metronome, looper, drums, synth, library };
 
 let audioReady = false;
 let savedSession = null;
@@ -253,6 +261,105 @@ function removeInstrument(id) {
   syncTransport();
   render();
 }
+
+// ---------------------------------------------------------------- samples
+let sampleRec = null;
+const samplePanel = new SamplePanel(document.querySelector('#samplesCard'), {
+  library,
+  onImport: async (file) => {
+    try {
+      await ensureAudio();
+      const r = await library.importFile(file);
+      showStatus(r.truncated ? `Imported “${r.item.name}” (cut to the first 10 seconds).` : `Imported “${r.item.name}”.`);
+      return r;
+    } catch (err) {
+      showStatus(err.message, true);
+    }
+  },
+  onRecordStart: async () => {
+    try {
+      await ensureAudio();
+      if (!input.active) await enableInput();
+      // Record the mic only, even if an instrument is the loop's input.
+      input.setCaptureEnabled(true);
+      for (const i of instList) {
+        try {
+          i.obj.liveOut.disconnect(capture.node);
+        } catch {}
+      }
+      const start = engine.now;
+      sampleRec = { session: capture.begin(start), frame: Math.round(start * engine.sampleRate) };
+      showStatus('Recording a sample… press Stop when done (10 s max).');
+      return true;
+    } catch (err) {
+      showStatus(err.message, true);
+      return false;
+    }
+  },
+  onRecordStop: async () => {
+    if (!sampleRec) return null;
+    await new Promise((r) => setTimeout(r, 120)); // let the last audio chunk arrive
+    const { session, frame } = sampleRec;
+    sampleRec = null;
+    const len = Math.round(engine.now * engine.sampleRate) - frame;
+    capture.end(session);
+    applySource();
+    try {
+      const r = library.addRecording(Capture.extract(session.chunks, frame, len), engine.sampleRate);
+      showStatus(`Saved “${r.item.name}”. Trim it on the waveform, then use it on the synth or the pads.`);
+      return r;
+    } catch (err) {
+      showStatus(err.message, true);
+      return null;
+    }
+  },
+  onPreview: (id) =>
+    guarded(async () => {
+      await ensureAudio();
+      const r = library.resolve(engine.ctx, id);
+      if (!r) return;
+      const src = engine.ctx.createBufferSource();
+      src.buffer = r.buffer;
+      src.connect(engine.master);
+      src.start(engine.now, r.item.start, r.item.end - r.item.start);
+    }),
+  onUseInSynth: (id) =>
+    guarded(async () => {
+      await ensureAudio();
+      if (!synth.enabled) synth.set('enabled', true);
+      synth.useSample(id);
+      lanes.sync();
+      lanes.select('synth');
+      showStatus(`“${library.get(id).name}” is now the synth sound. Play the keys, or write notes and chords in the grid.`);
+    }),
+  onAssignPad: (id, pad) =>
+    guarded(async () => {
+      await ensureAudio();
+      const item = library.get(id);
+      if (!drums.enabled) drums.set('enabled', true);
+      drums.assignSample(pad, id, item.start, item.end, item.name);
+      lanes.sync();
+      lanes.select('drums');
+      drums.trigger(pad);
+    }),
+  onChop: (id, how) =>
+    guarded(async () => {
+      await ensureAudio();
+      const item = library.get(id);
+      if (!drums.enabled) drums.set('enabled', true);
+      drums.chop(id, library.slices(id, how === 'hits' ? 'hits' : 'equal'), item.name);
+      lanes.sync();
+      lanes.select('drums');
+      showStatus(`“${item.name}” chopped onto the 8 pads. Tap the pad names to hear each slice.`);
+    }),
+});
+library.addEventListener('change', () => {
+  synthEditor.setSamples(library.items);
+  // A deleted sample: pads and the synth go back to their built-in sounds.
+  const ids = new Set(library.items.map((s) => s.id));
+  for (const v of Object.values(drums.s.voices)) if (v.sample && !ids.has(v.sample.sampleId)) drums.clearSamples(v.sample.sampleId);
+  if (synth.sampleId && !ids.has(synth.sampleId)) synth.applyPreset('keys');
+});
 
 // ---------------------------------------------------------------- latency readout
 /** The delays the browser reports, so you can tell whether live playing will feel instant. */
@@ -906,6 +1013,7 @@ $('#edition').textContent = EDITION === 'full' ? 'full' : 'base';
 $('#version').textContent = `v${VERSION}`;
 
 (async () => {
+  if (FEATURES.sampling) await library.load();
   if (FEATURES.persistence) {
     const s = await storage.loadSession();
     if (s?.layers?.length) {

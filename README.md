@@ -59,6 +59,17 @@ Set **Record from → Synth**. A subtractive synth (2 oscillators → resonant l
 - **Live:** on-screen two-octave keyboard (multi-touch) or MIDI keys; with Synth as the input the pedal records it (output-latency compensation only).
 - Same lane / preview / **Bounce** / export behaviour as the drums. Code: `js/instruments/synth-engine.js`, `js/instruments/synth.js`, `js/ui/synth-editor.js`.
 
+## Samples (full edition)
+
+A small **sample library** (12 clips, ≤10 s each, mono, normalised), imported from files or recorded from the mic, stored in IndexedDB.
+
+- Non-destructive **trim** (drag handles on the waveform), **root note** (auto-detected with YIN pitch detection), **one-shot** or **loop while held** (adjustable loop region).
+- **On the synth:** pitched across the keys by playback rate, through the synth's filter and envelope; works for chords, mono glide, the note grid, live keys, bounce and export.
+- **On drum pads:** put a sample on any pad, or **chop** it onto all 8 pads, at detected hits (spectral-flux onsets) or in equal slices.
+- Deleting a sample returns pads and the synth to their built-in sounds.
+
+Code: `js/instruments/samples.js` (library, analysis), `js/ui/sample-panel.js`; playback in `synth-engine.js` (`startSampleVoice`) and `drums.js` (`playSlice`).
+
 ## Studio look
 
 The **Studio** button in the footer switches to a vintage recording-studio skin: an oak footer bar, brushed-aluminium and navy rack units with screws, an amber VU-meter pedal, illuminated pushbuttons, knob-cap sliders and LEDs. The choice is remembered. Styles live in `css/studio.css`, scoped to `html[data-theme="studio"]`.
@@ -106,6 +117,5 @@ js/
 
 ## Roadmap
 
-- **Sampling:** record/load your own sounds onto pads and as a pitched sampler. Gated by `FEATURES.sampling`.
 - **Multi-track:** several `Looper` instances sharing one transport. Gated by `FEATURES.multiTrack`.
 - **Safari / iOS:** test AudioWorklet + getUserMedia quirks, and the lack of Web MIDI.

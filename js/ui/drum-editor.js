@@ -47,6 +47,7 @@ export class DrumEditor {
       <div class="ed-toggles">
         <button class="small dm-bounce">Bounce to layer</button>
         <button class="small dm-clear">Clear pattern</button>
+        <button class="small dm-kitreset" hidden title="Remove samples from the pads">Back to kit sounds</button>
         <button class="small dm-remove">Remove drums</button>
       </div>
       <p class="hint dm-note"></p>`;
@@ -83,6 +84,7 @@ export class DrumEditor {
     q('.dm-copy').onclick = () => drums.copyBarToAll(this.viewBar);
     this.$.bounce.onclick = () => this.onBounce?.();
     q('.dm-clear').onclick = () => drums.clear();
+    q('.dm-kitreset').onclick = () => drums.clearSamples();
     q('.dm-remove').onclick = () => this.onRemove?.();
 
     drums.addEventListener('change', () => this.open_ && this.render());
@@ -182,8 +184,13 @@ export class DrumEditor {
         g.append(row);
       }
     }
+    this.el.querySelector('.dm-kitreset').hidden = !d.hasSamples;
     for (const row of this.$.grid.children) {
       const id = row.dataset.voice;
+      const smp = d.s.voices[id].sample;
+      const pad = row.querySelector('.dm-pad');
+      pad.classList.toggle('sampled', !!smp);
+      pad.title = smp ? `Sample: ${smp.label || 'custom'} (tap to play)` : `Play ${VOICES.find((v) => v.id === id).label}`;
       row.classList.toggle('vmuted', d.s.voices[id].muted);
       row.querySelector('.dm-vmute').classList.toggle('on', d.s.voices[id].muted);
       row.querySelectorAll('.dm-cell').forEach((c) => {

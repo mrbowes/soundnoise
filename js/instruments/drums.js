@@ -10,6 +10,25 @@ import { KITS, VOICES, driveCurve } from './drum-kits.js';
 import { mod } from '../util.js';
 
 const KEY = 'soundnoise.drums.v1';
+
+/** Set by the app: (ctx, sampleId) => { buffer, item } | null. */
+let resolveSample = () => null;
+export function setDrumSampleResolver(fn) {
+  resolveSample = fn;
+}
+
+/** Play [start, end) of a sample as a drum hit, with a tiny fade-out so slices never click. */
+function playSlice(ctx, out, t, vel, buffer, start, end) {
+  const dur = Math.max(0.005, end - start);
+  const src = ctx.createBufferSource();
+  src.buffer = buffer;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(vel, t);
+  g.gain.setValueAtTime(vel, t + Math.max(0, dur - 0.006));
+  g.gain.linearRampToValueAtTime(0, t + dur);
+  src.connect(g).connect(out);
+  src.start(t, start, dur);
+}
 export const MAX_BARS = 16;
 
 export function stepsPerBar(transport) {
@@ -264,15 +283,50 @@ export class DrumMachine extends EventTarget {
       const val = this.s.steps[v.id][bar * this.s.spBar + i];
       const vs = this.s.voices[v.id];
       if (!val || vs.muted) continue;
-      kit[v.id](ctx, out, t, (val === 2 ? 1 : 0.68) * vs.volume);
+      this._hit(kit, ctx, out, v.id, t, (val === 2 ? 1 : 0.68) * vs.volume);
     }
+  }
+
+  /** One pad hit: its sample/slice if it has one, otherwise the kit's synthesized voice. */
+  _hit(kit, ctx, out, id, t, vel) {
+    const smp = this.s.voices[id].sample;
+    const r = smp ? resolveSample(ctx, smp.sampleId) : null;
+    if (r) playSlice(ctx, out, t, vel * 1.1, r.buffer, smp.start, smp.end);
+    else kit[id](ctx, out, t, vel);
+  }
+
+  // ---------- samples on pads ----------
+  assignSample(id, sampleId, start, end, label) {
+    this.s.voices[id].sample = { sampleId, start, end, label };
+    this._changed();
+  }
+
+  /** Chop: slices go onto the pads in order (kick, snare, clap, rim, hat, open hat, toms). */
+  chop(sampleId, slices, name) {
+    VOICES.forEach((v, k) => {
+      const sl = slices[k];
+      this.s.voices[v.id].sample = sl ? { sampleId, start: sl.start, end: sl.end, label: `${name} ${k + 1}` } : null;
+    });
+    this._changed();
+  }
+
+  clearSamples(sampleId = null) {
+    for (const v of VOICES) {
+      const smp = this.s.voices[v.id].sample;
+      if (smp && (!sampleId || smp.sampleId === sampleId)) this.s.voices[v.id].sample = null;
+    }
+    this._changed();
+  }
+
+  get hasSamples() {
+    return VOICES.some((v) => this.s.voices[v.id].sample);
   }
 
   /** Live pad hit (on-screen pad or MIDI key). Goes to speakers and, if Drums is the input, the recorder. */
   trigger(id, velocity = 0.9) {
     if (!this.liveIn) return;
     const kit = (KITS[this.s.kit] || KITS['808']).voices;
-    kit[id](this.engine.ctx, this.liveIn, this.engine.now, velocity * (this.s.voices[id]?.volume ?? 1));
+    this._hit(kit, this.engine.ctx, this.liveIn, id, this.engine.now, velocity * (this.s.voices[id]?.volume ?? 1));
     this.dispatchEvent(new CustomEvent('hit', { detail: id }));
   }
 

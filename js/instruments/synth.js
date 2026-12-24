@@ -152,7 +152,20 @@ export class Synth extends EventTarget {
     this._changed();
   }
 
+  /** Play a library sample across the keys (keeps the current mode if you already set one). */
+  useSample(sampleId) {
+    this.s.preset = `sample:${sampleId}`;
+    this.s.params = { ...SYNTH_PRESETS.sample, sampleId };
+    this.allNotesOff();
+    this._changed();
+  }
+
+  get sampleId() {
+    return this.s.params.source === 'sample' ? this.s.params.sampleId : null;
+  }
+
   applyPreset(id) {
+    if (id.startsWith('sample:')) return this.useSample(id.slice(7));
     if (!SYNTH_PRESETS[id]) return;
     this.s.preset = id;
     this.s.params = { ...SYNTH_PRESETS[id] };

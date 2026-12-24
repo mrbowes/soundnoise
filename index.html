@@ -197,6 +197,8 @@
           </div>
         </div>
 
+        <div class="card samples-card" id="samplesCard" data-feature="sampling"></div>
+
         <div class="card">
           <h2>MIDI</h2>
           <p class="hint" id="midiStatus">Click “Connect” to use a MIDI keyboard or foot controller.</p>
@@ -223,7 +225,7 @@
         <form method="dialog"><button class="ghost" aria-label="Close">✕</button></form>
       </div>
       <nav class="guide-toc">
-        <a href="#g-setup">Set up</a><a href="#g-first">First loop</a><a href="#g-layers">Layers</a><a href="#g-stop">Stop &amp; clear</a><a href="#g-modes">Bar vs Free</a><a href="#g-timing">Timing</a><a href="#g-drums">Drums</a><a href="#g-synth">Synth</a><a href="#g-midi">MIDI pedal</a><a href="#g-tips">Tips</a>
+        <a href="#g-setup">Set up</a><a href="#g-first">First loop</a><a href="#g-layers">Layers</a><a href="#g-stop">Stop &amp; clear</a><a href="#g-modes">Bar vs Free</a><a href="#g-timing">Timing</a><a href="#g-drums">Drums</a><a href="#g-synth">Synth</a><a href="#g-samples">Samples</a><a href="#g-midi">MIDI pedal</a><a href="#g-tips">Tips</a>
       </nav>
       <div class="guide-body">
         <section id="g-setup">
@@ -308,8 +310,20 @@
           </ol>
         </section>
 
+        <section id="g-samples">
+          <h3><span class="num">9</span> Your own samples</h3>
+          <ol>
+            <li>In the <b>Samples</b> panel, <b>Import file</b> (WAV, MP3, M4A…) or <b>Record</b> from the mic, up to 10 seconds. Silence at the start is trimmed for you.</li>
+            <li>Drag the white handles on the waveform to trim. The app guesses the sample's <b>Root note</b>; correct it if needed so it plays in tune.</li>
+            <li><b>Plays: Once</b> for hits and plucks, or <b>Loop while held</b> for pads and drones (the shaded part repeats while a key is down).</li>
+            <li><b>Play it on the synth keys</b> to play melodies and chords with it. Higher notes play faster and shorter, like a classic sampler. The synth's filter, attack and release still apply.</li>
+            <li><b>Put on pad</b> to replace one drum sound, or <b>Chop to pads</b> to cut a longer recording (like a drum break) into 8 pieces, at each hit or evenly. Pads with a sample show a ◆; <b>Back to kit sounds</b> in the drum editor undoes it.</li>
+            <li>Samples are saved in this browser only. Keep the original files somewhere safe.</li>
+          </ol>
+        </section>
+
         <section id="g-midi">
-          <h3><span class="num">9</span> Use a MIDI keyboard or foot pedal</h3>
+          <h3><span class="num">10</span> Use a MIDI keyboard or foot pedal</h3>
           <ol>
             <li>Plug in your keyboard or controller by USB, then click <b>Connect MIDI</b> in the MIDI panel.</li>
             <li>A <b>sustain pedal</b> plugged into your keyboard works as the looper pedal right away: tap, double-tap and hold all work with your foot.</li>
@@ -318,7 +332,7 @@
         </section>
 
         <section id="g-tips">
-          <h3><span class="num">10</span> Tips</h3>
+          <h3><span class="num">11</span> Tips</h3>
           <ul>
             <li><b>Space bar</b> works exactly like the pedal. See <b>Shortcuts</b> for the rest.</li>
             <li><b>iPhone / iPad:</b> tap anywhere once to wake up the audio. If it's still silent, turn the volume up; on iOS before 17, flip off the silent switch. Every iPhone browser uses Safari's audio engine, so MIDI isn't available there.</li>
