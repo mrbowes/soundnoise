@@ -41,14 +41,14 @@ html[data-theme='studio'] body {
   background-attachment: fixed;
 }
 
-/* ---------- header: oak furniture with engraved lettering ---------- */
+/* ---------- footer: oak furniture with engraved lettering ---------- */
 html[data-theme='studio'] .top {
   background:
     repeating-linear-gradient(92deg, #0000 0 7px, #00000010 7px 9px, #0000 9px 23px, #ffffff0c 23px 24px),
     repeating-linear-gradient(88deg, #0000 0 41px, #5a3a1a18 41px 44px),
     linear-gradient(180deg, #d6a66a, #b98448 60%, #a3713a);
-  border-bottom: 3px solid #5c3d1f;
-  box-shadow: 0 6px 18px #0009;
+  border-top: 3px solid #5c3d1f;
+  box-shadow: 0 -6px 18px #0009;
 }
 html[data-theme='studio'] .brand {
   font-family: var(--engrave);

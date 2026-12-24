@@ -61,7 +61,7 @@ Set **Record from → Synth**. A subtractive synth (2 oscillators → resonant l
 
 ## Studio look
 
-The **Studio** button in the header switches to a vintage recording-studio skin: an oak header, brushed-aluminium and navy rack units with screws, an amber VU-meter pedal, illuminated pushbuttons, knob-cap sliders and LEDs. The choice is remembered. Styles live in `css/studio.css`, scoped to `html[data-theme="studio"]`.
+The **Studio** button in the footer switches to a vintage recording-studio skin: an oak footer bar, brushed-aluminium and navy rack units with screws, an amber VU-meter pedal, illuminated pushbuttons, knob-cap sliders and LEDs. The choice is remembered. Styles live in `css/studio.css`, scoped to `html[data-theme="studio"]`.
 
 ## Modes
 

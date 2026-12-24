@@ -19,17 +19,6 @@
     <script type="module" src="js/main.js"></script>
   </head>
   <body>
-    <header class="top">
-      <div class="brand">sound<span>noise</span></div>
-      <span class="edition" id="edition"></span>
-      <span class="version" id="version"></span>
-      <div class="spacer"></div>
-      <span class="midi-dot" id="midiDot" title="MIDI activity"></span>
-      <button id="guideBtn" class="ghost">How to</button>
-      <button id="helpBtn" class="ghost">Shortcuts</button>
-      <button id="themeBtn" class="ghost theme-btn" aria-pressed="false" title="Switch to the vintage studio look"><span class="theme-led"></span>Studio</button>
-    </header>
-
     <main class="layout">
       <section class="stage">
         <div class="pedal-wrap">
@@ -217,6 +206,17 @@
       </section>
     </main>
 
+    <footer class="top">
+      <div class="brand">sound<span>noise</span></div>
+      <span class="edition" id="edition"></span>
+      <span class="version" id="version"></span>
+      <div class="spacer"></div>
+      <span class="midi-dot" id="midiDot" title="MIDI activity"></span>
+      <button id="guideBtn" class="ghost">How to</button>
+      <button id="helpBtn" class="ghost">Shortcuts</button>
+      <button id="themeBtn" class="ghost theme-btn" aria-pressed="false" title="Switch to the vintage studio look"><span class="theme-led"></span>Studio</button>
+    </footer>
+
     <dialog id="guide" class="guide">
       <div class="guide-head">
         <h2>How to use soundnoise</h2>
@@ -313,7 +313,7 @@
           <ol>
             <li>Plug in your keyboard or controller by USB, then click <b>Connect MIDI</b> in the MIDI panel.</li>
             <li>A <b>sustain pedal</b> plugged into your keyboard works as the looper pedal right away: tap, double-tap and hold all work with your foot.</li>
-            <li>To use a key, pad or other pedal instead, click <b>Learn</b> next to an action, then press it. The dot in the top bar flashes whenever MIDI arrives.</li>
+            <li>To use a key, pad or other pedal instead, click <b>Learn</b> next to an action, then press it. The dot in the bottom bar flashes whenever MIDI arrives.</li>
           </ol>
         </section>
 
