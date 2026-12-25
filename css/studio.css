@@ -452,3 +452,4 @@ html[data-theme='studio'] .src-seg button { font-family: var(--engrave); font-si
 html[data-theme='studio'] .src-seg button.recsrc::before { color: #d0261b; text-shadow: 0 0 6px #ff4a3d; }
 html[data-theme='studio'] .t-div { background: #4a3a28; }
 html[data-theme='studio'] .io-strip .lat-readout { color: #c9b48a; }
+html[data-theme='studio'] .ed-delete:not(:disabled) { color: #9c1810; }

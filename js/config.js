@@ -37,4 +37,4 @@ export const FEATURES = EDITIONS[EDITION];
 
 // App version, shown in the header. Bump with each release:
 // patch (0.5.1) for fixes, minor (0.6.0) for new features.
-export const VERSION = '0.11.2';
+export const VERSION = '0.12.0';

@@ -2,20 +2,40 @@
 // and song playback / download.
 
 export class Arranger {
-  constructor(el, { store, player, onNewSong, onSelectSong, onDeleteSong, onEditPart, onNewPart, onDeletePart, onPlay, onDownload }) {
-    Object.assign(this, { el, store, player, onNewSong, onSelectSong, onDeleteSong, onEditPart, onNewPart, onDeletePart, onPlay, onDownload });
+  constructor(el, { store, player, onSelectBlock, onNewSong, onSelectSong, onDeleteSong, onEditPart, onNewPart, onDeletePart, onPlay, onDownload }) {
+    Object.assign(this, { el, store, player, onSelectBlock, onNewSong, onSelectSong, onDeleteSong, onEditPart, onNewPart, onDeletePart, onPlay, onDownload });
     this.selPart = null;
     this.selBlock = null;
     this.loopBlock = false;
     this.preparing = false;
 
     el.innerHTML = `
-      <div class="ar-bar">
-        <label class="dm-field">Song <select class="ar-song"></select></label>
-        <button class="small ar-newsong">+ New song</button>
-        <button class="small ar-renamesong">Rename</button>
-        <button class="small ar-delsong">Delete</button>
-        <span class="ar-tempo muted"></span>
+      <div class="ar-section">
+        <div class="ar-head ar-top">
+          <label class="dm-field">Song <select class="ar-song"></select></label>
+          <span class="ar-pos muted"></span>
+          <span class="ar-tempo muted"></span>
+        </div>
+        <div class="ar-transport">
+          <button class="small ar-play">▶ Play song</button>
+          <button class="small ar-loopblk" title="Repeat the selected block while you work on it">⟲ Loop selected block</button>
+          <button class="small ar-download">↓ Download song (.wav)</button>
+        </div>
+        <div class="ar-timeline"><div class="ar-ruler"></div><div class="ar-track"></div><div class="ar-playhead" hidden></div></div>
+        <p class="hint ar-empty">Select a part below and press <b>Add to song</b>. Drag blocks to reorder them.</p>
+        <p class="hint ar-keys">Tip: select a block and press <kbd>Delete</kbd> to remove it.</p>
+        <div class="ar-block" hidden>
+          <div class="ar-head"><span class="lane-dot ar-bdot"></span><b class="ar-bname"></b><span class="muted ar-binfo"></span></div>
+          <div class="ar-brow">
+            <span class="dm-field">Repeats <button class="small ar-rep" data-d="-1">−</button><b class="ar-repval"></b><button class="small ar-rep" data-d="1">+</button></span>
+            <button class="small ar-move" data-d="-1" title="Move earlier">◀ Move</button>
+            <button class="small ar-move" data-d="1" title="Move later">Move ▶</button>
+            <button class="small ar-dupblk">Duplicate</button>
+            <button class="small ar-delblk">Remove</button>
+          </div>
+          <div class="ar-head"><b>Playing in this block</b><span class="muted">Switch layers off just here, e.g. no drums in the first verse.</span></div>
+          <div class="ar-switches"></div>
+        </div>
       </div>
 
       <div class="ar-section">
@@ -31,28 +51,11 @@ export class Arranger {
         </div>
       </div>
 
-      <div class="ar-section">
-        <div class="ar-head"><b>Arrangement</b><span class="ar-pos muted"></span></div>
-        <div class="ar-transport">
-          <button class="small ar-play">▶ Play song</button>
-          <button class="small ar-loopblk" title="Repeat the selected block while you work on it">⟲ Loop selected block</button>
-          <button class="small ar-download">↓ Download song (.wav)</button>
-        </div>
-        <div class="ar-timeline"><div class="ar-ruler"></div><div class="ar-track"></div><div class="ar-playhead" hidden></div></div>
-        <p class="hint ar-empty">Select a part above and press <b>Add to song</b>. Drag blocks to reorder them.</p>
-        <p class="hint ar-keys">Tip: select a block and press <kbd>Delete</kbd> to remove it.</p>
-        <div class="ar-block" hidden>
-          <div class="ar-head"><span class="lane-dot ar-bdot"></span><b class="ar-bname"></b><span class="muted ar-binfo"></span></div>
-          <div class="ar-brow">
-            <span class="dm-field">Repeats <button class="small ar-rep" data-d="-1">−</button><b class="ar-repval"></b><button class="small ar-rep" data-d="1">+</button></span>
-            <button class="small ar-move" data-d="-1" title="Move earlier">◀ Move</button>
-            <button class="small ar-move" data-d="1" title="Move later">Move ▶</button>
-            <button class="small ar-dupblk">Duplicate</button>
-            <button class="small ar-delblk">Remove</button>
-          </div>
-          <div class="ar-head"><b>Playing in this block</b><span class="muted">Switch layers off just here, e.g. no drums in the first verse.</span></div>
-          <div class="ar-switches"></div>
-        </div>
+      <div class="ar-bar ar-songmgmt">
+        <span class="muted">Songs</span>
+        <button class="small ar-newsong">+ New song</button>
+        <button class="small ar-renamesong">Rename song</button>
+        <button class="small ar-delsong">Delete song</button>
       </div>`;
 
     const q = (s) => el.querySelector(s);
@@ -306,6 +309,7 @@ export class Arranger {
         this.selBlock = this.selBlock === d.id ? null : d.id;
         const b = this._block();
         if (b) this.selPart = b.partId;
+        if (b) this.onSelectBlock?.(b);
         this.render();
         return;
       }

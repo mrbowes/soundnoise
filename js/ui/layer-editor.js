@@ -4,8 +4,8 @@
 import { sixteenth, formatOffset } from './lanes.js';
 
 export class LayerEditor {
-  constructor(el, { looper, transport, settings, onClose }) {
-    Object.assign(this, { el, looper, transport, settings, onClose });
+  constructor(el, { looper, transport, settings, onClose, onDelete }) {
+    Object.assign(this, { el, looper, transport, settings, onClose, onDelete });
     this.layer = null;
     el.innerHTML = `
       <div class="ed-head">
@@ -42,6 +42,7 @@ export class LayerEditor {
         <button class="small ed-mute">Mute</button>
         <button class="small ed-rev">Reverse</button>
         <button class="small ed-reset">Reset edits</button>
+        <button class="small ed-delete danger-text" title="Remove this layer (Redo brings it back)">Delete layer</button>
       </div>`;
 
     const q = (s) => el.querySelector(s);
@@ -76,6 +77,7 @@ export class LayerEditor {
     this.$.mute.onclick = () => this.looper.setLayerMuted(this.layer, !this.layer.muted);
     this.$.rev.onclick = () => this.looper.setLayerReversed(this.layer, !this.layer.reversed);
     q('.ed-reset').onclick = () => this.looper.resetLayerEdits(this.layer);
+    q('.ed-delete').onclick = () => this.onDelete?.(this.layer);
 
     looper.addEventListener('layer-edit', (e) => e.detail === this.layer && this.render());
   }
@@ -100,6 +102,7 @@ export class LayerEditor {
     $.solo.classList.toggle('on', l.solo);
     $.mute.classList.toggle('on', l.muted);
     $.rev.classList.toggle('on', l.reversed);
+    this.el.querySelector('.ed-delete').disabled = this.looper.layers.length <= 1;
     const snap = this.settings.get('edit.snap');
     for (const b of $.snap.children) b.classList.toggle('active', b.dataset.value === snap);
   }

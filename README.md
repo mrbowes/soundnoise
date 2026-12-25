@@ -35,7 +35,7 @@ MIDI: by default the **sustain pedal (CC 64)** on a connected keyboard is the ma
 Under the pedal, every layer has a lane with its waveform on a bar/beat grid. Tap a lane to open its editor:
 
 - **Move in time:** drag the waveform sideways, or use the −1/16 · −5 ms · +5 ms · +1/16 buttons. Moves wrap around the loop and snap to 16th notes unless **Snap** is off.
-- **Volume, pan, solo, mute, reverse,** and **Reset edits**.
+- **Volume, pan, solo, mute, reverse,** **Reset edits**, and **Delete layer** (any layer, not only the last; the Delete key works too, and Redo brings it back to the same row).
 
 Edits are non-destructive: the original recording is kept and the edits are applied at playback, saved with the loop, and included in the (stereo) WAV download.
 
@@ -78,6 +78,7 @@ Code: `js/instruments/samples.js` (library, analysis), `js/ui/sample-panel.js`; 
 
 - **Song list:** several named songs, each with one tempo + time signature (set by its first recording), its parts and an arrangement.
 - **Parts:** the loop station always edits the song's *current part* (Part menu above the lanes) and saves into it automatically: recorded layers with their edits, plus that part's drum and synth patterns. New / rename / duplicate / delete parts; parts can differ in length.
+- **Views:** *Loop station* and *Song* are independent toggles above the lanes; show either or both.
 - **Arranger (Song view):** a bar timeline of blocks (part × repeats). Drag to reorder, set repeats, and switch individual layers or instrument patterns off per block. Blocks are linked to their part, so editing a part updates every block.
 - **Playback & export:** the arrangement is rendered offline (each part's components cached until it changes) and played as one buffer, with seeking and loop-a-block; edits made while it plays re-render in place. **Download song** gives a stereo WAV.
 - Storage (IndexedDB v3): `songs`, `parts` (settings + patterns), `partAudio` (loop audio). A loop saved before songs existed is migrated into Song 1 / Part 1.

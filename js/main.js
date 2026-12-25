@@ -65,7 +65,13 @@ setDrumSampleResolver((ctx, id) => library.resolve(ctx, id));
 const songs = FEATURES.arranger ? new SongStore({ persist: FEATURES.persistence }) : null;
 const player = new SongPlayer(engine);
 let switching = false; // true while a part is being loaded, so the empty station isn't saved over it
-const editor = new LayerEditor(document.querySelector('#editor'), { looper, transport, settings, onClose: () => lanes.select(null) });
+const editor = new LayerEditor(document.querySelector('#editor'), {
+  looper,
+  transport,
+  settings,
+  onClose: () => lanes.select(null),
+  onDelete: (layer) => deleteLayerUI(layer),
+});
 const drumEditor = new DrumEditor(document.querySelector('#drumEditor'), {
   drums,
   looper,
@@ -91,6 +97,7 @@ const lanes = new Lanes(document.querySelector('#lanes'), {
   settings,
   instruments: instList,
   onSelect: (sel) => {
+    if (sel) lastFocus = 'loop';
     editor.open(sel && typeof sel === 'object' ? sel : null);
     drumEditor.open(sel === 'drums');
     synthEditor.open(sel === 'synth');
@@ -605,7 +612,7 @@ window.addEventListener('keydown', (e) => {
     case 'delete':
     case 'backspace':
       // Song view: remove the selected block from the arrangement.
-      if (songs && settings.get('ui.view') === 'song' && arranger.deleteSelectedBlock()) e.preventDefault();
+      if (deleteSelection()) e.preventDefault();
       break;
   }
 });
@@ -1006,7 +1013,7 @@ function draw() {
   }
   $('#barReadout').textContent = readout;
 
-  if (songs && settings.get('ui.view') === 'song') arranger.drawPlayhead();
+  if (songs && getViews().song) arranger.drawPlayhead();
 
   // Input meter
   $('#meterFill').style.width = `${Math.min(100, Math.sqrt(capture.level) * 100)}%`;
@@ -1048,6 +1055,28 @@ looper.addEventListener('layers', () => {
   $('#lanesTip').hidden = !looper.layers.length || !!lanes.selected;
   render();
 });
+
+// ---------------------------------------------------------------- delete key
+let lastFocus = 'loop'; // 'loop' (a layer lane) or 'song' (a song block): what Delete acts on
+
+function deleteLayerUI(layer) {
+  const name = layer.name.replace('Overdub', 'Dub');
+  if (!looper.deleteLayer(layer)) {
+    showStatus('That’s the only layer left. Use Clear to start over.');
+    return false;
+  }
+  lanes.select(null);
+  showStatus(`Deleted “${name}”. Press Redo to bring it back.`);
+  return true;
+}
+
+function deleteSelection() {
+  const v = songs ? getViews() : { loop: true, song: false };
+  const layer = v.loop && lanes.selected && typeof lanes.selected === 'object' ? lanes.selected : null;
+  if (songs && v.song && (lastFocus === 'song' || !layer) && arranger.deleteSelectedBlock()) return true;
+  if (layer) return deleteLayerUI(layer), true;
+  return false;
+}
 
 // ---------------------------------------------------------------- songs & parts
 /** The loop station's state, as saved into the current part. */
@@ -1124,7 +1153,7 @@ async function newPart() {
   if (!name) return;
   const part = songs.createPart({ name: name.trim(), bars: settings.get('bars') });
   await openPart(part.id);
-  setView('loop');
+  showView('loop');
   showStatus(`“${part.name}” is ready in the loop station. Record it, or write drums and synth for it.`);
 }
 
@@ -1220,13 +1249,14 @@ const arranger = songs
   ? new Arranger(document.querySelector('#arranger'), {
       store: songs,
       player,
+      onSelectBlock: () => (lastFocus = 'song'),
       onNewSong: (name) => guarded(() => newSong(name)),
       onSelectSong: (id) => guarded(() => selectSong(id)),
       onDeleteSong: (id) => guarded(() => deleteSong(id)),
       onEditPart: (id) =>
         guarded(async () => {
           await openPart(id);
-          setView('loop');
+          showView('loop');
         }),
       onNewPart: () => guarded(newPart),
       onDeletePart: (id) => guarded(() => deletePart(id)),
@@ -1247,7 +1277,11 @@ if (songs) {
   player.addEventListener('change', () => syncTransport());
   $('#viewSeg').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-view]');
-    if (b) setView(b.dataset.view);
+    if (!b) return;
+    // Independent toggles: either view on, or both (at least one stays on).
+    const v = { ...getViews() };
+    v[b.dataset.view] = !v[b.dataset.view];
+    if (v.loop || v.song) applyViews(v);
   });
   $('#partSelect').addEventListener('change', (e) => guarded(() => openPart(e.target.value)));
   $('#newPartBtn').addEventListener('click', () => guarded(newPart));
@@ -1258,17 +1292,30 @@ if (songs) {
   });
 }
 
-function setView(view) {
+/** Which views are showing: { loop, song } (older single-view setting is carried over). */
+function getViews() {
+  const v = settings.get('ui.views');
+  if (v) return v;
+  const old = settings.get('ui.view');
+  return { loop: old !== 'song', song: old === 'song' };
+}
+
+function applyViews(v) {
   if (!songs) return;
-  settings.set('ui.view', view);
-  const song = view === 'song';
-  $('#workspace').classList.toggle('song-view', song);
-  $('#arranger').hidden = !song;
-  for (const b of $('#viewSeg').children) b.classList.toggle('active', b.dataset.view === view);
-  if (song) {
-    lanes.select(null);
-    arranger.render();
+  if (!v.loop && !v.song) v = { ...v, loop: true };
+  settings.set('ui.views', v);
+  $('#workspace').classList.toggle('hide-loop', !v.loop);
+  $('#arranger').hidden = !v.song;
+  for (const b of $('#viewSeg').children) {
+    b.classList.toggle('active', !!v[b.dataset.view]);
+    b.setAttribute('aria-pressed', String(!!v[b.dataset.view]));
   }
+  if (v.song) arranger.render();
+  if (!v.loop) lanes.select(null);
+}
+
+function showView(name) {
+  applyViews({ ...getViews(), [name]: true });
 }
 
 // ---------------------------------------------------------------- boot
@@ -1293,7 +1340,7 @@ $('#version').textContent = `v${VERSION}`;
     }
     await loadCurrentPart();
     if (savedSession) showStatus(`“${songs.currentPart.name}” from “${songs.song.name}” is ready. Tap the pedal to play it.`);
-    setView(settings.get('ui.view') || 'loop');
+    applyViews(getViews());
   } else if (FEATURES.persistence) {
     const s = await storage.loadSession();
     if (s?.layers?.length) {

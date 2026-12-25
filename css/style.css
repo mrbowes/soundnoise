@@ -447,12 +447,15 @@ footer.top .midi-dot { width: 6px; height: 6px; }
 /* ---------- view switch + part bar ---------- */
 .viewbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .partbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
-.workspace.song-view > .lanes, .workspace.song-view > .lanes-tip, .workspace.song-view > .editor, .workspace.song-view .partbar { display: none !important; }
+.workspace.hide-loop > .lanes, .workspace.hide-loop > .lanes-tip, .workspace.hide-loop > .editor, .workspace.hide-loop .partbar { display: none !important; }
 
 /* ---------- arranger ---------- */
 .arranger { display: flex; flex-direction: column; gap: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
 .ar-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .ar-tempo { margin-left: auto; font: 12px var(--mono); }
+.ar-top { align-items: center; }
+.ar-songmgmt { border-top: 1px solid var(--line); padding-top: 10px; font-size: 13px; }
+.ed-delete:not(:disabled) { color: var(--rec); }
 .ar-section { display: flex; flex-direction: column; gap: 8px; }
 .ar-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; font-size: 13px; }
 .ar-head .muted { font-size: 12px; }

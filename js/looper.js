@@ -342,6 +342,7 @@ export class Looper extends EventTarget {
       layer.source?.stop();
     } catch {}
     layer.source = null;
+    layer.restoreAt = this.layers.length;
     this.redoStack.push(layer);
     this._applyGains();
     this._emit('layers');
@@ -352,9 +353,28 @@ export class Looper extends EventTarget {
   redo() {
     const layer = this.redoStack.pop();
     if (!layer) return false;
-    this.layers.push(layer);
+    // Put it back where it was (a deleted dub returns to its old row).
+    this.layers.splice(Math.min(layer.restoreAt ?? this.layers.length, this.layers.length), 0, layer);
     this._applyGains();
     if (this.isPlaying) this._startSource(layer, this.now + 0.03);
+    this._emit('layers');
+    this._emit('saved-state-changed');
+    return true;
+  }
+
+  /** Delete any layer (not only the last). Undoable: Redo brings it back to the same row. */
+  deleteLayer(layer) {
+    const i = this.layers.indexOf(layer);
+    if (i < 0 || layer.pending) return false;
+    if (this.layers.length <= 1) return false; // the only layer is removed with Clear
+    try {
+      layer.source?.stop();
+    } catch {}
+    layer.source = null;
+    this.layers.splice(i, 1);
+    layer.restoreAt = i;
+    this.redoStack.push(layer);
+    this._applyGains();
     this._emit('layers');
     this._emit('saved-state-changed');
     return true;

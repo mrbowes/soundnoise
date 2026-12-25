@@ -201,7 +201,7 @@
 
       <section class="workspace" id="workspace">
         <div class="viewbar" data-feature="arranger">
-          <div class="seg" id="viewSeg"><button data-view="loop">Loop station</button><button data-view="song">Song</button></div>
+          <div class="seg view-toggles" id="viewSeg" role="group" aria-label="Show"><button data-view="loop" title="Show or hide the loop station">Loop station</button><button data-view="song" title="Show or hide the song arranger">Song</button></div>
           <div class="partbar">
             <span class="muted"><span id="songName"></span> ·</span>
             <label class="dm-field">Part <select id="partSelect"></select></label>
@@ -268,7 +268,7 @@
             <li>While the loop plays, <b>tap</b> the pedal. It turns <span class="pill dub">DUB</span>: everything you play is added on top.</li>
             <li>You can keep dubbing for several passes; you'll hear what you just recorded come around again.</li>
             <li><b>Tap</b> again to go back to plain playback. Each overdub becomes a new row in <b>Layers</b>, with its own volume and mute.</li>
-            <li>Made a mistake? <b>Press and hold</b> the pedal for about 1.5 seconds (watch the inner ring fill) to remove the last layer. Hold again to bring it back. The <b>Undo</b> and <b>Redo</b> buttons go back several layers.</li>
+            <li>Made a mistake? <b>Press and hold</b> the pedal for about 1.5 seconds (watch the inner ring fill) to remove the last layer. Hold again to bring it back. The <b>Undo</b> and <b>Redo</b> buttons go back several layers. To remove an older dub, tap its lane and press <b>Delete layer</b> (or the <kbd>Delete</kbd> key); <b>Redo</b> brings it back.</li>
           </ol>
         </section>
 
@@ -341,7 +341,7 @@
           <ol>
             <li>Above the lanes, the <b>Part</b> menu shows which part of which song the loop station is editing. Everything you record or change is saved into that part automatically.</li>
             <li>Press <b>+ New part</b>, name it (Verse, Chorus…) and record it. The first recording sets the song's tempo and time signature; parts can have different numbers of bars.</li>
-            <li>Switch to <b>Song</b>. Select a part and press <b>Add to song</b>; repeat to build the order. Drag blocks to reorder them, or use ◀ Move ▶.</li>
+            <li>Turn on <b>Song</b> (it can show together with the loop station). Select a part and press <b>Add to song</b>; repeat to build the order. Drag blocks to reorder them, or use ◀ Move ▶.</li>
             <li>Tap a block to set its <b>Repeats</b>, or to switch layers off <b>just in that block</b> (e.g. no drums in the first verse). Press <kbd>Delete</kbd> to remove the selected block.</li>
             <li>Parts are linked: edit a part in the loop station and every block that uses it changes. Use <b>Duplicate</b> on a part to make a variation instead.</li>
             <li><b>▶ Play song</b> to hear it, click the timeline to jump, <b>⟲ Loop selected block</b> to repeat one section, and <b>↓ Download song</b> for a WAV of the whole thing.</li>
@@ -389,7 +389,7 @@
         <tr><td><kbd>M</kbd></td><td>Metronome on/off</td></tr>
         <tr><td><kbd>T</kbd></td><td>Tap tempo</td></tr>
         <tr><td><kbd>↑</kbd> / <kbd>↓</kbd></td><td>Tempo ±1</td></tr>
-        <tr><td><kbd>Delete</kbd></td><td>Song view: remove the selected block</td></tr>
+        <tr><td><kbd>Delete</kbd></td><td>Remove the selected song block, or the selected layer (Redo brings a layer back)</td></tr>
       </table>
       <form method="dialog"><button>Close</button></form>
     </dialog>
