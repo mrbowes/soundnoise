@@ -66,6 +66,7 @@
         <nav class="tabs" id="tabs" role="tablist">
           <button role="tab" data-tab="loop">Loop</button>
           <button role="tab" data-tab="metronome">Metronome</button>
+          <button role="tab" data-tab="tuner">Tuner</button>
           <button role="tab" data-tab="input">Input</button>
           <button role="tab" data-tab="layers">Layers</button>
           <button role="tab" data-tab="samples" data-feature="sampling">Samples</button>
@@ -129,6 +130,8 @@
             <label class="check"><input type="checkbox" id="duringPlay" /> keep clicking</label>
           </div>
         </div>
+
+        <div class="card" id="tunerCard" data-tab="tuner"></div>
 
         <div class="card" data-tab="input">
           <h2>Input</h2>
@@ -206,6 +209,7 @@
             <span class="muted"><span id="songName"></span> ·</span>
             <label class="dm-field">Part <select id="partSelect"></select></label>
             <button class="small" id="newPartBtn">+ New part</button>
+            <button class="small" id="copyPartBtn" title="Make a new part that starts as a copy of this one">Copy to new part</button>
             <button class="small" id="renamePartBtn">Rename</button>
           </div>
         </div>
@@ -239,7 +243,7 @@
         <form method="dialog"><button class="ghost" aria-label="Close">✕</button></form>
       </div>
       <nav class="guide-toc">
-        <a href="#g-setup">Set up</a><a href="#g-first">First loop</a><a href="#g-layers">Layers</a><a href="#g-stop">Stop &amp; clear</a><a href="#g-modes">Bar vs Free</a><a href="#g-timing">Timing</a><a href="#g-drums">Drums</a><a href="#g-synth">Synth</a><a href="#g-samples">Samples</a><a href="#g-songs">Songs</a><a href="#g-midi">MIDI pedal</a><a href="#g-tips">Tips</a>
+        <a href="#g-setup">Set up</a><a href="#g-first">First loop</a><a href="#g-layers">Layers</a><a href="#g-stop">Stop &amp; clear</a><a href="#g-modes">Bar vs Free</a><a href="#g-timing">Timing</a><a href="#g-drums">Drums</a><a href="#g-synth">Synth</a><a href="#g-samples">Samples</a><a href="#g-songs">Songs</a><a href="#g-tuner">Tuner</a><a href="#g-midi">MIDI pedal</a><a href="#g-tips">Tips</a>
       </nav>
       <div class="guide-body">
         <section id="g-setup">
@@ -343,14 +347,24 @@
             <li>Press <b>+ New part</b>, name it (Verse, Chorus…) and record it. The first recording sets the song's tempo and time signature; parts can have different numbers of bars.</li>
             <li>Turn on <b>Song</b> (it can show together with the loop station). Select a part and press <b>Add to song</b>; repeat to build the order. Drag blocks to reorder them, or use ◀ Move ▶.</li>
             <li>Tap a block to set its <b>Repeats</b>, or to switch layers off <b>just in that block</b> (e.g. no drums in the first verse). Press <kbd>Delete</kbd> to remove the selected block.</li>
-            <li>Parts are linked: edit a part in the loop station and every block that uses it changes. Use <b>Duplicate</b> on a part to make a variation instead.</li>
+            <li>Drag a block's left or right edge to repeat it. Click the bar ruler to place the red marker, then copy a block with <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>C</kbd> and paste it there with <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>V</kbd>. Pasting past the end of the song fills the gap with a <b>Silence</b> block.</li>
+            <li>Parts are linked: edit a part in the loop station and every block that uses it changes. To make a variation, use <b>Copy to new part</b>: it copies the layers, drums and synth into a separate part.</li>
             <li><b>▶ Play song</b> to hear it, click the timeline to jump, <b>⟲ Loop selected block</b> to repeat one section, and <b>↓ Download song</b> for a WAV of the whole thing.</li>
             <li>The <b>Song</b> menu switches between songs; <b>+ New song</b> starts another.</li>
           </ol>
         </section>
 
+        <section id="g-tuner">
+          <h3><span class="num">11</span> Tuner</h3>
+          <ol>
+            <li>Open the <b>Tuner</b> tab, choose your instrument and tuning, and press <b>Start tuner</b>. There's also <b>Chromatic</b> for any note and <b>Custom tuning</b> to type your own.</li>
+            <li>Play one string. Left of centre is flat (tighten), right is sharp (loosen), green is in tune.</li>
+            <li><b>Auto</b> picks the nearest string. If a string is far out, press its button so the tuner aims for the right note. <b>♪ Hear note</b> plays it for tuning by ear.</li>
+          </ol>
+        </section>
+
         <section id="g-midi">
-          <h3><span class="num">11</span> Use a MIDI keyboard or foot pedal</h3>
+          <h3><span class="num">12</span> Use a MIDI keyboard or foot pedal</h3>
           <ol>
             <li>Plug in your keyboard or controller by USB, then click <b>Connect MIDI</b> in the MIDI panel.</li>
             <li>A <b>sustain pedal</b> plugged into your keyboard works as the looper pedal right away: tap, double-tap and hold all work with your foot.</li>
@@ -359,7 +373,7 @@
         </section>
 
         <section id="g-tips">
-          <h3><span class="num">12</span> Tips</h3>
+          <h3><span class="num">13</span> Tips</h3>
           <ul>
             <li><b>Space bar</b> works exactly like the pedal. See <b>Shortcuts</b> for the rest.</li>
             <li><b>iPhone / iPad:</b> tap anywhere once to wake up the audio. If it's still silent, turn the volume up; on iOS before 17, flip off the silent switch. Every iPhone browser uses Safari's audio engine, so MIDI isn't available there.</li>
@@ -389,6 +403,7 @@
         <tr><td><kbd>M</kbd></td><td>Metronome on/off</td></tr>
         <tr><td><kbd>T</kbd></td><td>Tap tempo</td></tr>
         <tr><td><kbd>↑</kbd> / <kbd>↓</kbd></td><td>Tempo ±1</td></tr>
+        <tr><td><kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>C</kbd> / <kbd>V</kbd></td><td>Copy the selected song block / paste it at the red marker</td></tr>
         <tr><td><kbd>Delete</kbd></td><td>Remove the selected song block, or the selected layer (Redo brings a layer back)</td></tr>
       </table>
       <form method="dialog"><button>Close</button></form>

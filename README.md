@@ -41,7 +41,7 @@ Edits are non-destructive: the original recording is kept and the edits are appl
 
 ## Layout
 
-Desktop: the pedal and transport sit beside a tabbed settings panel (Loop · Metronome · Input · Layers · Samples · MIDI; the last tab is remembered), with the layer lanes and the drum/synth editors full width underneath. Phones stack pedal → lanes/editors → settings. A soft limiter on the master output keeps the combined mix from clipping.
+Desktop: the pedal and transport sit beside a tabbed settings panel (Loop · Metronome · Tuner · Input · Layers · Samples · MIDI; the last tab is remembered), with the layer lanes and the drum/synth editors full width underneath. Phones stack pedal → lanes/editors → settings. A soft limiter on the master output keeps the combined mix from clipping.
 
 ## Drum machine
 
@@ -80,10 +80,16 @@ Code: `js/instruments/samples.js` (library, analysis), `js/ui/sample-panel.js`; 
 - **Parts:** the loop station always edits the song's *current part* (Part menu above the lanes) and saves into it automatically: recorded layers with their edits, plus that part's drum and synth patterns. New / rename / duplicate / delete parts; parts can differ in length.
 - **Views:** *Loop station* and *Song* are independent toggles above the lanes; show either or both.
 - **Arranger (Song view):** a bar timeline of blocks (part × repeats). Drag to reorder, set repeats, and switch individual layers or instrument patterns off per block. Blocks are linked to their part, so editing a part updates every block.
+- **Timeline editing:** drag a block's edges to change its repeats; Ctrl/⌘+C and Ctrl/⌘+V copy a block and paste it at the red marker, which is placed by clicking the ruler (also past the end). Gaps are held by *silence* blocks (`rest: true`, repeats = bars). Pasting or stretching into silence uses it up; elsewhere later blocks move along. A paste never cuts a part mid-loop.
+- **Copy to new part:** a new, unlinked part that starts with the same layers, edits and patterns.
 - **Playback & export:** the arrangement is rendered offline (each part's components cached until it changes) and played as one buffer, with seeking and loop-a-block; edits made while it plays re-render in place. **Download song** gives a stereo WAV.
 - Storage (IndexedDB v3): `songs`, `parts` (settings + patterns), `partAudio` (loop audio). A loop saved before songs existed is migrated into Song 1 / Part 1.
 
 Code: `js/song/store.js`, `js/song/render.js`, `js/song/player.js`, `js/ui/arranger.js`.
+
+## Tuner
+
+YIN pitch detection on the mic / interface input, tapped separately from recording. Presets for guitar, bass, ukulele, banjo, bowed strings and mandolin, plus chromatic and custom tunings, adjustable A4, automatic or fixed string, and reference tones. Code: `js/audio/tuner.js` (tunings live in `TUNINGS`), `js/ui/tuner-panel.js`.
 
 ## Studio look
 

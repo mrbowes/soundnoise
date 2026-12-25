@@ -21,6 +21,8 @@ import { DrumMachine, setDrumSampleResolver } from './instruments/drums.js';
 import { SampleLibrary } from './instruments/samples.js';
 import { setSampleResolver } from './instruments/synth-engine.js';
 import { SamplePanel } from './ui/sample-panel.js';
+import { Tuner } from './audio/tuner.js';
+import { TunerPanel } from './ui/tuner-panel.js';
 import { SongStore } from './song/store.js';
 import { renderSong, normalize } from './song/render.js';
 import { SongPlayer } from './song/player.js';
@@ -378,6 +380,19 @@ library.addEventListener('change', () => {
   if (synth.sampleId && !ids.has(synth.sampleId)) synth.applyPreset('keys');
 });
 
+// ---------------------------------------------------------------- tuner
+const tuner = new Tuner(engine, input);
+const tunerPanel = new TunerPanel($('#tunerCard'), {
+  tuner,
+  settings,
+  guarded,
+  onStart: async ({ mic }) => {
+    await ensureAudio();
+    if (mic && !input.active) await enableInput();
+  },
+  isPlaying: () => transport.running || player.playing,
+});
+
 // ---------------------------------------------------------------- settings tabs
 function showTab(id) {
   const tabs = [...document.querySelectorAll('#tabs button')].filter((b) => !b.hidden);
@@ -388,6 +403,7 @@ function showTab(id) {
     b.setAttribute('aria-selected', String(b.dataset.tab === id));
   }
   document.querySelectorAll('.panels .card[data-tab]').forEach((c) => c.classList.toggle('active', c.dataset.tab === id));
+  if (id !== 'tuner') tunerPanel.stop(); // only listens while its tab is open
 }
 $('#tabs').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-tab]');
@@ -569,6 +585,13 @@ const dialogOpen = () => !!document.querySelector('dialog[open]');
 // ---------------------------------------------------------------- controls: keyboard
 const isTyping = (e) => e.target.closest?.('input, select, textarea');
 window.addEventListener('keydown', (e) => {
+  // Song timeline: Ctrl/⌘+C copies the selected block, Ctrl/⌘+V pastes it at the red marker.
+  if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && songs && getViews().song && !isTyping(e) && !dialogOpen()) {
+    const key = e.key.toLowerCase();
+    const copying = key === 'c' && getSelection().isCollapsed; // leave copying selected text alone
+    if ((copying && arranger.copyBlock()) || (key === 'v' && arranger.pasteBlock())) e.preventDefault();
+    return;
+  }
   if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e) || dialogOpen()) return;
   const k = e.key.toLowerCase();
   if (e.key === ' ') e.preventDefault();
@@ -1015,6 +1038,8 @@ function draw() {
 
   if (songs && getViews().song) arranger.drawPlayhead();
 
+  tunerPanel.tick();
+
   // Input meter
   $('#meterFill').style.width = `${Math.min(100, Math.sqrt(capture.level) * 100)}%`;
   capture.level *= 0.92;
@@ -1157,6 +1182,22 @@ async function newPart() {
   showStatus(`“${part.name}” is ready in the loop station. Record it, or write drums and synth for it.`);
 }
 
+/** New part that starts as a full copy of another: layers with their edits, drums, synth and length. */
+async function copyPart(id = songs.song.currentPartId) {
+  const src = songs.part(id);
+  if (!src) return;
+  const name = prompt(`Copy “${src.name}” to a new part named:`, songs.copyName(src.name));
+  if (!name?.trim()) return;
+  // Copy what's in the station right now, not the last save.
+  if (songs.currentPart && !savedSession) songs.updatePart(songs.currentPart.id, workspaceSnapshot(true), { audio: true });
+  const part = songs.duplicatePart(id, name.trim());
+  await openPart(part.id);
+  if (arranger) arranger.selPart = part.id;
+  arranger?.render();
+  showView('loop');
+  showStatus(`“${part.name}” is a separate copy of “${src.name}”, open in the loop station. Changes here won’t affect the original.`);
+}
+
 async function deletePart(id) {
   const wasCurrent = songs.song.currentPartId === id;
   songs.deletePart(id);
@@ -1259,6 +1300,12 @@ const arranger = songs
           showView('loop');
         }),
       onNewPart: () => guarded(newPart),
+      onCopyPart: (id) => guarded(() => copyPart(id)),
+      onStatus: (msg) => showStatus(msg),
+      secPerBar: () => {
+        const sig = songs.song.sig || transport.sigName;
+        return (songs.song.bpm ? 60 / songs.song.bpm : transport.spb) * SIGNATURES[sig].beats;
+      },
       onDeletePart: (id) => guarded(() => deletePart(id)),
       onPlay: (opts) => guarded(() => playSong(opts)),
       onDownload: () => guarded(downloadSong),
@@ -1285,6 +1332,7 @@ if (songs) {
   });
   $('#partSelect').addEventListener('change', (e) => guarded(() => openPart(e.target.value)));
   $('#newPartBtn').addEventListener('click', () => guarded(newPart));
+  $('#copyPartBtn').addEventListener('click', () => guarded(() => copyPart()));
   $('#renamePartBtn').addEventListener('click', () => {
     const p = songs.currentPart;
     const name = p && prompt('Rename part:', p.name);

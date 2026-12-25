@@ -4,11 +4,15 @@
 // a list of blocks { id, partId, repeats, off: [layer uids / 'drums' / 'synth'] }.
 // A part is a captured loop: its recorded layers (session audio), its drum and synth
 // patterns, and its length in bars. Blocks reference parts, so editing a part updates
-// every place it is used in the song.
+// every place it is used in the song. A block with rest: true is silence (repeats = bars),
+// created when a block is pasted past the end of the song.
 
 import * as storage from '../storage.js';
 
 export const PART_COLORS = ['#f2c14e', '#4ecdc4', '#a78bfa', '#f472b6', '#3ddc84', '#ff9f1c', '#6aa9ff', '#e879f9', '#ff7a45', '#9be15d'];
+export const MAX_REPEATS = 64;
+/** Stand-in "part" for silence blocks: one empty bar, repeated as many times as the gap is long. */
+export const REST = { id: 'rest', name: 'Silence', color: '#7d828a', bars: 1, session: null, drums: null, synth: null, version: 1 };
 const uid = (p) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
 export class SongStore extends EventTarget {
@@ -179,11 +183,21 @@ export class SongStore extends EventTarget {
     this._changed('parts');
   }
 
-  duplicatePart(id) {
+  /** A free name for a copy: "Verse" → "Verse 2", "Part 3" → "Part 4". */
+  copyName(name) {
+    const m = name.match(/^(.*?)\s*(\d+)$/);
+    const base = m ? m[1] : name;
+    let n = m ? Number(m[2]) + 1 : 2;
+    const title = () => (base ? `${base} ${n}` : String(n));
+    while (this.parts.some((p) => p.name === title())) n++;
+    return title();
+  }
+
+  duplicatePart(id, name) {
     const p = this.part(id);
     if (!p) return null;
     const copy = this.createPart({
-      name: `${p.name} copy`,
+      name: name || this.copyName(p.name),
       session: p.session ? structuredClone(p.session) : null,
       drums: p.drums ? structuredClone(p.drums) : null,
       synth: p.synth ? structuredClone(p.synth) : null,
@@ -202,7 +216,7 @@ export class SongStore extends EventTarget {
       storage.deletePart(id);
       storage.deletePartAudio(id);
     }
-    this._saveSong();
+    this._arranged(); // tidies silence left at the end
     this._changed('parts');
   }
 
@@ -241,8 +255,7 @@ export class SongStore extends EventTarget {
     if (from === to || from < 0 || from >= arr.length) return;
     const [b] = arr.splice(from, 1);
     arr.splice(Math.max(0, Math.min(arr.length, to)), 0, b);
-    this._saveSong();
-    this._changed('arrangement');
+    this._arranged();
   }
 
   duplicateBlock(id) {
@@ -250,16 +263,92 @@ export class SongStore extends EventTarget {
     const i = arr.findIndex((x) => x.id === id);
     if (i < 0) return null;
     const copy = { ...structuredClone(arr[i]), id: uid('blk') };
-    arr.splice(i + 1, 0, copy);
-    this._saveSong();
-    this._changed('arrangement');
+    this._insert(i + 1, copy);
+    this._arranged();
     return copy;
   }
 
   removeBlock(id) {
     this.song.arrangement = this.song.arrangement.filter((x) => x.id !== id);
+    this._arranged();
+  }
+
+  _blockBars(b) {
+    return b.rest ? 1 : this.partBars(this.part(b.partId));
+  }
+
+  /** Insert a block; if silence follows, the block fills it instead of pushing the song later. */
+  _insert(i, block) {
+    this._takeSilence(i, this._blockBars(block) * block.repeats);
+    this.song.arrangement.splice(i, 0, block);
+  }
+
+  /** Use up to `bars` of the silence block at index i, if there is one there. */
+  _takeSilence(i, bars) {
+    const r = this.song.arrangement[i];
+    if (!r?.rest) return;
+    r.repeats -= bars;
+    if (r.repeats <= 0) this.song.arrangement.splice(i, 1);
+  }
+
+  /** Join neighbouring silences, drop silence at the very end, then save. */
+  _arranged() {
+    const out = [];
+    for (const b of this.song.arrangement) {
+      if (b.rest && out.at(-1)?.rest) out.at(-1).repeats += b.repeats;
+      else out.push(b);
+    }
+    while (out.at(-1)?.rest) out.pop();
+    this.song.arrangement = out;
     this._saveSong();
     this._changed('arrangement');
+  }
+
+  /**
+   * Paste a copied block so it starts at `bar`. Past the end, silence fills the gap. Inside
+   * silence, it replaces that much of it. Inside another block, it goes to the nearest edge
+   * between that block's repeats (splitting it if needed). Returns { block, bar } or null.
+   */
+  pasteBlock(source, bar) {
+    if (!this.part(source.partId)) return null;
+    const arr = this.song.arrangement;
+    const block = { ...structuredClone(source), id: uid('blk') };
+    const layout = this.layout();
+    const total = layout.reduce((n, it) => n + it.totalBars, 0);
+    const it = layout.find((x) => bar >= x.startBar && bar < x.startBar + x.totalBars);
+    if (!it) {
+      if (bar > total) arr.push({ id: uid('blk'), partId: null, rest: true, repeats: bar - total, off: [] });
+      arr.push(block);
+    } else {
+      const i = arr.indexOf(it.block);
+      const k = Math.round((bar - it.startBar) / it.bars); // whole repeats that stay in front
+      if (k === 0) this._insert(i, block);
+      else if (k === it.block.repeats) this._insert(i + 1, block);
+      else {
+        const tail = { ...structuredClone(it.block), id: uid('blk'), repeats: it.block.repeats - k };
+        it.block.repeats = k;
+        arr.splice(i + 1, 0, tail);
+        this._insert(i + 1, block);
+      }
+    }
+    this._arranged();
+    return { block, bar: this.layout().find((x) => x.block === block).startBar };
+  }
+
+  /**
+   * Set a block's repeats. Silence touching the stretched side ('left' | 'right') absorbs the
+   * change, so the rest of the song stays put; otherwise later blocks move along.
+   */
+  resizeBlock(id, repeats, side = 'right') {
+    const arr = this.song.arrangement;
+    const i = arr.findIndex((x) => x.id === id);
+    if (i < 0) return;
+    const b = arr[i];
+    repeats = Math.max(1, Math.min(MAX_REPEATS, repeats));
+    if (repeats === b.repeats) return;
+    if (!b.rest) this._takeSilence(side === 'left' ? i - 1 : i + 1, (repeats - b.repeats) * this._blockBars(b));
+    b.repeats = repeats;
+    this._arranged();
   }
 
   /** Blocks with their start bar and length, for the timeline and the renderer. */
@@ -267,7 +356,7 @@ export class SongStore extends EventTarget {
     let bar = 0;
     return this.song.arrangement
       .map((b) => {
-        const part = this.part(b.partId);
+        const part = b.rest ? REST : this.part(b.partId);
         if (!part) return null;
         const bars = this.partBars(part);
         const item = { block: b, part, startBar: bar, bars, totalBars: bars * b.repeats };

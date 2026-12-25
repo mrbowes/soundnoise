@@ -26,6 +26,11 @@ const DEFAULTS = {
   edit: {
     snap: '16', // '16' = snap moves to 16th notes, 'off' = free
   },
+  tuner: {
+    tuning: 'guitar', // preset id, 'chromatic' or 'custom'
+    custom: 'E2 A2 D3 G3 B3 E4',
+    a4: 440, // reference pitch in Hz
+  },
   export: {
     includeClick: false, // mix the metronome / drum groove into downloads
   },

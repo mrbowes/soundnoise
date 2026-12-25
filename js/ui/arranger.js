@@ -1,13 +1,20 @@
 // Song view: song list, parts, the arrangement timeline, the selected block's settings,
 // and song playback / download.
+//
+// The red marker is both the playhead and the paste position. While stopped it sits on a bar
+// line and can be placed anywhere, including past the end of the song.
+
+import { MAX_REPEATS } from '../song/store.js';
 
 export class Arranger {
-  constructor(el, { store, player, onSelectBlock, onNewSong, onSelectSong, onDeleteSong, onEditPart, onNewPart, onDeletePart, onPlay, onDownload }) {
-    Object.assign(this, { el, store, player, onSelectBlock, onNewSong, onSelectSong, onDeleteSong, onEditPart, onNewPart, onDeletePart, onPlay, onDownload });
+  constructor(el, { store, player, onSelectBlock, onNewSong, onSelectSong, onDeleteSong, onEditPart, onNewPart, onCopyPart, onDeletePart, onPlay, onDownload, onStatus, secPerBar }) {
+    Object.assign(this, { el, store, player, onSelectBlock, onNewSong, onSelectSong, onDeleteSong, onEditPart, onNewPart, onCopyPart, onDeletePart, onPlay, onDownload, onStatus, secPerBar });
     this.selPart = null;
     this.selBlock = null;
     this.loopBlock = false;
     this.preparing = false;
+    this.clip = null; // copied block: { songId, block }
+    this._dragging = false;
 
     el.innerHTML = `
       <div class="ar-section">
@@ -19,21 +26,23 @@ export class Arranger {
         <div class="ar-transport">
           <button class="small ar-play">▶ Play song</button>
           <button class="small ar-loopblk" title="Repeat the selected block while you work on it">⟲ Loop selected block</button>
+          <button class="small ar-paste" title="Paste the copied block at the red marker (Ctrl/⌘+V)">Paste at marker</button>
           <button class="small ar-download">↓ Download song (.wav)</button>
         </div>
         <div class="ar-timeline"><div class="ar-ruler"></div><div class="ar-track"></div><div class="ar-playhead" hidden></div></div>
         <p class="hint ar-empty">Select a part below and press <b>Add to song</b>. Drag blocks to reorder them.</p>
-        <p class="hint ar-keys">Tip: select a block and press <kbd>Delete</kbd> to remove it.</p>
+        <p class="hint ar-keys">Click the ruler to place the red marker. With a block selected: drag its edges to repeat it, <kbd>${MOD}C</kbd> to copy, <kbd>${MOD}V</kbd> to paste at the marker, <kbd>Delete</kbd> to remove.</p>
         <div class="ar-block" hidden>
           <div class="ar-head"><span class="lane-dot ar-bdot"></span><b class="ar-bname"></b><span class="muted ar-binfo"></span></div>
           <div class="ar-brow">
-            <span class="dm-field">Repeats <button class="small ar-rep" data-d="-1">−</button><b class="ar-repval"></b><button class="small ar-rep" data-d="1">+</button></span>
+            <span class="dm-field"><span class="ar-replabel">Repeats</span> <button class="small ar-rep" data-d="-1">−</button><b class="ar-repval"></b><button class="small ar-rep" data-d="1">+</button></span>
             <button class="small ar-move" data-d="-1" title="Move earlier">◀ Move</button>
             <button class="small ar-move" data-d="1" title="Move later">Move ▶</button>
+            <button class="small ar-copyblk" title="Copy this block (Ctrl/⌘+C)">Copy</button>
             <button class="small ar-dupblk">Duplicate</button>
             <button class="small ar-delblk">Remove</button>
           </div>
-          <div class="ar-head"><b>Playing in this block</b><span class="muted">Switch layers off just here, e.g. no drums in the first verse.</span></div>
+          <div class="ar-head ar-swhead"><b>Playing in this block</b><span class="muted">Switch layers off just here, e.g. no drums in the first verse.</span></div>
           <div class="ar-switches"></div>
         </div>
       </div>
@@ -45,7 +54,7 @@ export class Arranger {
           <button class="small ar-addpart">Add to song</button>
           <button class="small ar-editpart">Edit in loop station</button>
           <button class="small ar-renamepart">Rename</button>
-          <button class="small ar-duppart">Duplicate</button>
+          <button class="small ar-duppart" title="Make a new part that starts as a copy of the selected one">Copy to new part</button>
           <button class="small ar-delpart">Delete</button>
           <button class="small ar-newpart">+ New part</button>
         </div>
@@ -90,11 +99,9 @@ export class Arranger {
       const name = p && prompt('Rename part:', p.name);
       if (name) store.renamePart(p.id, name.trim());
     };
-    q('.ar-duppart').onclick = () => {
-      const c = this.selPart && store.duplicatePart(this.selPart);
-      if (c) this.selPart = c.id;
-      this.render();
-    };
+    q('.ar-duppart').onclick = () => this.selPart && this.onCopyPart?.(this.selPart);
+    q('.ar-copyblk').onclick = () => this.copyBlock();
+    q('.ar-paste').onclick = () => this.pasteBlock();
     q('.ar-delpart').onclick = () => {
       const p = store.part(this.selPart);
       if (!p) return;
@@ -115,7 +122,7 @@ export class Arranger {
     el.querySelectorAll('.ar-rep').forEach((b) =>
       b.addEventListener('click', () => {
         const blk = this._block();
-        if (blk) store.updateBlock(blk.id, { repeats: Math.max(1, Math.min(16, blk.repeats + Number(b.dataset.d))) });
+        if (blk) store.resizeBlock(blk.id, blk.repeats + Number(b.dataset.d));
       }),
     );
     el.querySelectorAll('.ar-move').forEach((b) =>
@@ -148,6 +155,62 @@ export class Arranger {
     return true;
   }
 
+  /** Copy the selected block (its part, repeats and layer switches). */
+  copyBlock() {
+    const b = this._block();
+    if (!b || b.rest) return false;
+    this.clip = { songId: this.store.song.id, block: structuredClone(b) };
+    this.render();
+    this.onStatus?.(`Copied “${this._label(b)}”. Click the ruler to place the red marker, then paste (${MOD}V).`);
+    return true;
+  }
+
+  /** Paste at the marker, select the new block and move the marker to its end, ready to paste again. */
+  pasteBlock() {
+    if (!this.clip) return false;
+    const st = this.store;
+    if (this.clip.songId !== st.song.id || !st.part(this.clip.block.partId)) {
+      this.onStatus?.('That part isn’t in this song, so it can’t be pasted here.');
+      return true;
+    }
+    const want = Math.round(this.markerBar);
+    const r = st.pasteBlock(this.clip.block, want);
+    this.selBlock = r.block.id;
+    this.selPart = r.block.partId;
+    this.onSelectBlock?.(r.block);
+    const it = st.layout().find((x) => x.block.id === r.block.id);
+    if (!this.player.playing) this.player.seek((it.startBar + it.totalBars) * this.secPerBar());
+    this.render();
+    this._reveal(it.startBar + it.totalBars);
+    this.onStatus?.(
+      `Pasted “${this._label(r.block)}” at bar ${r.bar + 1}` + (r.bar === want ? '.' : ` (the nearest gap to bar ${want + 1}, so no part gets cut in the middle).`),
+    );
+    return true;
+  }
+
+  _label(b) {
+    return b.rest ? 'Silence' : (this.store.part(b.partId)?.name || '') + (b.repeats > 1 ? ` ×${b.repeats}` : '');
+  }
+
+  /** Marker / playhead position in bars. */
+  get markerBar() {
+    const bar = this.player.position / this.secPerBar();
+    return Math.abs(bar - Math.round(bar)) < 1e-4 ? Math.round(bar) : bar;
+  }
+
+  /** Put the marker on a bar line. Past the end of the song there is nothing to play, so playback stops. */
+  setMarker(bar) {
+    const total = this.store.layout().reduce((n, it) => n + it.totalBars, 0);
+    if (this.player.playing && bar >= total) this.player.stop();
+    this.player.seek(Math.max(0, bar) * this.secPerBar());
+  }
+
+  _reveal(bar) {
+    const tl = this.$.timeline;
+    const x = bar * this.ppb;
+    if (x > tl.scrollLeft + tl.clientWidth - 20) tl.scrollLeft = x - tl.clientWidth + 60;
+  }
+
   _block() {
     return this.store.song?.arrangement.find((b) => b.id === this.selBlock) || null;
   }
@@ -163,8 +226,14 @@ export class Arranger {
 
   render() {
     const st = this.store;
-    if (!st.song) return;
+    if (!st.song || this._dragging) return; // don't rebuild blocks under the pointer
     const $ = this.$;
+    if (this._songId !== st.song.id) {
+      this._songId = st.song.id;
+      this.selBlock = this.selPart = null;
+      this.player.stop(false);
+      this.player.offset = 0;
+    }
     // songs
     $.song.innerHTML = '';
     for (const s of st.songs) $.song.add(new Option(s.name, s.id));
@@ -195,16 +264,18 @@ export class Arranger {
     const layout = st.layout();
     if (this.selBlock && !layout.some((it) => it.block.id === this.selBlock)) this.selBlock = null;
     const totalBars = layout.reduce((n, it) => n + it.totalBars, 0);
+    // Always leave empty bars after the song, so the marker can be placed past the end.
+    const span = Math.max(16, totalBars + 8, Math.ceil(this.markerBar) + 1);
     const w = $.timeline.clientWidth || 600;
     // Fit the song to the width, but never squeeze bars so narrow that short blocks become slivers
     // (on phones the timeline scrolls sideways instead).
     const minPpb = w < 600 ? 22 : 12;
-    this.ppb = Math.max(minPpb, Math.min(48, (w - 8) / Math.max(16, totalBars)));
-    const inner = Math.max(w - 2, totalBars * this.ppb + 8);
+    this.ppb = Math.max(minPpb, Math.min(48, (w - 8) / span));
+    const inner = Math.max(w - 2, span * this.ppb + 8);
     $.track.style.width = $.ruler.style.width = `${inner}px`;
     $.ruler.innerHTML = '';
     const every = this.ppb < 16 ? 8 : this.ppb < 26 ? 4 : 2;
-    for (let b = 0; b <= Math.max(totalBars, 16); b += every) {
+    for (let b = 0; b < span; b += every) {
       const m = document.createElement('span');
       m.style.left = `${b * this.ppb}px`;
       m.textContent = b + 1;
@@ -213,14 +284,14 @@ export class Arranger {
     $.track.innerHTML = '';
     for (const it of layout) {
       const d = document.createElement('div');
-      d.className = 'ar-blk' + (it.block.id === this.selBlock ? ' selected' : '');
+      d.className = 'ar-blk' + (it.block.id === this.selBlock ? ' selected' : '') + (it.block.rest ? ' rest' : '');
       d.dataset.id = it.block.id;
       d.style.setProperty('--c', it.part.color);
       d.style.left = `${it.startBar * this.ppb}px`;
       d.style.width = `${it.totalBars * this.ppb - 2}px`;
       d.style.setProperty('--rep', `${it.bars * this.ppb}px`);
-      d.innerHTML = `<span class="ar-bl"></span>${it.block.off.length ? '<span class="ar-boff" title="Some layers switched off here">◐</span>' : ''}`;
-      d.querySelector('.ar-bl').textContent = it.part.name + (it.block.repeats > 1 ? ` ×${it.block.repeats}` : '');
+      d.innerHTML = `<span class="ar-bl"></span>${it.block.off.length ? '<span class="ar-boff" title="Some layers switched off here">◐</span>' : ''}<i class="ar-h l" title="Drag to repeat"></i><i class="ar-h r" title="Drag to repeat"></i>`;
+      d.querySelector('.ar-bl').textContent = this._label(it.block);
       $.track.append(d);
     }
     $.empty.hidden = layout.length > 0;
@@ -231,6 +302,7 @@ export class Arranger {
     $.play.classList.toggle('on', this.player.playing);
     $.loopBlk.classList.toggle('on', this.loopBlock);
     $.loopBlk.disabled = !this.selBlock;
+    this.el.querySelector('.ar-paste').disabled = !this.clip;
     // selected block
     const it = layout.find((x) => x.block.id === this.selBlock);
     $.block.hidden = !it;
@@ -240,6 +312,10 @@ export class Arranger {
       const idx = layout.indexOf(it) + 1;
       $.binfo.textContent = `block ${idx} of ${layout.length} · bars ${it.startBar + 1}–${it.startBar + it.totalBars}`;
       $.repVal.textContent = it.block.repeats;
+      const rest = !!it.block.rest;
+      this.el.querySelector('.ar-replabel').textContent = rest ? 'Bars' : 'Repeats';
+      for (const c of ['.ar-copyblk', '.ar-dupblk', '.ar-swhead']) this.el.querySelector(c).hidden = rest;
+      $.switches.hidden = rest;
       const items = [];
       for (const l of it.part.session?.layers || []) items.push({ key: l.uid || l.name, label: l.name.replace('Overdub', 'Dub') });
       if (it.part.drums?.enabled) items.push({ key: 'drums', label: 'Drums pattern' });
@@ -259,73 +335,102 @@ export class Arranger {
 
   /** Called every animation frame while the song view is visible. */
   drawPlayhead() {
-    const r = this.player.render;
-    const show = !!r && (this.player.playing || this.player.offset > 0);
-    this.$.playhead.hidden = !show;
-    const st = this.store;
-    if (!r) {
-      this.$.pos.textContent = '';
-      return;
-    }
-    const pos = this.player.position;
-    const spb = r.frames / r.sampleRate / Math.max(1, st.layout().reduce((n, it) => n + it.totalBars, 0));
-    const bar = pos / spb;
-    if (show) this.$.playhead.style.left = `${bar * this.ppb}px`;
-    const cur = r.blocks.find((b) => pos * r.sampleRate >= b.start && pos * r.sampleRate < b.end);
-    this.$.pos.textContent = `${fmtTime(pos)} / ${fmtTime(this.player.duration)}${cur ? ` · ${cur.item.part.name}` : ''} · bar ${Math.floor(bar) + 1}`;
+    const layout = this.store.layout();
+    const total = layout.reduce((n, it) => n + it.totalBars, 0);
+    const bar = this.markerBar;
+    this.$.playhead.hidden = !this.store.parts.length;
+    this.$.playhead.style.left = `${bar * this.ppb}px`;
+    const cur = layout.find((it) => bar >= it.startBar && bar < it.startBar + it.totalBars);
+    const spb = this.secPerBar();
+    const text = `${fmtTime(bar * spb)} / ${fmtTime(total * spb)}${cur ? ` · ${cur.part.name}` : ''} · bar ${Math.floor(bar) + 1}`;
+    if (this.$.pos.textContent !== text) this.$.pos.textContent = text;
   }
 
   _bindTimeline() {
     const tl = this.$.timeline;
     let drag = null;
+    const barAt = (e) => Math.max(0, Math.round((e.clientX - this.$.track.getBoundingClientRect().left) / this.ppb));
     tl.addEventListener('pointerdown', (e) => {
-      const blk = e.target.closest('.ar-blk');
-      const rect = this.$.track.getBoundingClientRect();
-      if (!blk) {
-        // Click on empty timeline / ruler: move the playhead there.
-        const bar = (e.clientX - rect.left) / this.ppb;
-        if (this.player.render) {
-          const total = this.store.layout().reduce((n, it) => n + it.totalBars, 0);
-          this.player.seek(Math.max(0, Math.min(this.player.duration - 0.01, (bar / Math.max(1, total)) * this.player.duration)));
-        }
-        return;
+      if (e.button !== 0 || drag) return;
+      const el = e.target.closest('.ar-blk');
+      if (!el) {
+        // Ruler or empty timeline: place the marker (drag to fine-tune).
+        const box = tl.getBoundingClientRect();
+        if (e.clientY - box.top > tl.clientHeight) return; // the scrollbar
+        drag = { kind: 'marker', pid: e.pointerId, bar: barAt(e) };
+        this.setMarker(drag.bar);
+      } else {
+        const handle = e.target.closest('.ar-h');
+        const it = this.store.layout().find((x) => x.block.id === el.dataset.id);
+        if (!it) return;
+        const kind = handle ? (handle.classList.contains('l') ? 'left' : 'right') : 'move';
+        drag = { kind, it, el, x: e.clientX, moved: false, pid: e.pointerId, repeats: it.block.repeats };
       }
-      drag = { id: blk.dataset.id, el: blk, x: e.clientX, moved: false, pid: e.pointerId };
       tl.setPointerCapture(e.pointerId);
     });
     tl.addEventListener('pointermove', (e) => {
       if (!drag || e.pointerId !== drag.pid) return;
+      if (drag.kind === 'marker') {
+        const bar = barAt(e);
+        if (bar !== drag.bar && !this.player.playing) this.setMarker(bar);
+        drag.bar = bar;
+        return;
+      }
       const dx = e.clientX - drag.x;
-      if (!drag.moved && Math.abs(dx) < 6) return;
-      drag.moved = true;
-      drag.el.style.transform = `translateX(${dx}px)`;
+      if (!drag.moved && Math.abs(dx) < (drag.kind === 'move' ? 6 : 3)) return;
+      drag.moved = this._dragging = true;
       drag.el.classList.add('dragging');
+      if (drag.kind === 'move') {
+        drag.el.style.transform = `translateX(${dx}px)`;
+        return;
+      }
+      // Stretch: whole repeats only, previewed live and applied on release.
+      const { it } = drag;
+      const grow = Math.round((drag.kind === 'left' ? -dx : dx) / (it.bars * this.ppb));
+      drag.repeats = Math.max(1, Math.min(MAX_REPEATS, it.block.repeats + grow));
+      const bars = drag.repeats * it.bars;
+      const start = drag.kind === 'left' ? Math.max(0, it.startBar + it.totalBars - bars) : it.startBar;
+      drag.el.style.left = `${start * this.ppb}px`;
+      drag.el.style.width = `${bars * this.ppb - 2}px`;
+      drag.el.querySelector('.ar-bl').textContent = `${it.part.name} ×${drag.repeats} · ${bars} bar${bars > 1 ? 's' : ''}`;
     });
     const end = (e) => {
       if (!drag || e.pointerId !== drag.pid) return;
       const d = drag;
       drag = null;
-      if (!d.moved) {
-        this.selBlock = this.selBlock === d.id ? null : d.id;
-        const b = this._block();
-        if (b) this.selPart = b.partId;
-        if (b) this.onSelectBlock?.(b);
-        this.render();
+      this._dragging = false;
+      if (d.kind === 'marker') {
+        if (e.type === 'pointerup' && this.player.playing && Math.abs(this.markerBar - d.bar) > 0.5) this.setMarker(d.bar);
         return;
       }
-      // Drop: the block lands after every other block whose centre is left of its own centre.
-      const layout = this.store.layout();
-      const from = layout.findIndex((it) => it.block.id === d.id);
-      const r = d.el.getBoundingClientRect();
-      const centre = r.left + r.width / 2;
-      const track = this.$.track.getBoundingClientRect();
-      const to = layout.filter((it, i) => i !== from && track.left + (it.startBar + it.totalBars / 2) * this.ppb < centre).length;
-      this.store.moveBlock(from, to);
+      const { id } = d.it.block;
+      if (e.type === 'pointercancel') return this.render();
+      if (!d.moved) {
+        this.selBlock = this.selBlock === id && d.kind === 'move' ? null : id;
+        const b = this._block();
+        if (b && !b.rest) this.selPart = b.partId;
+        if (b) this.onSelectBlock?.(b);
+        return this.render();
+      }
+      this.selBlock = id;
+      this.onSelectBlock?.(d.it.block);
+      if (d.kind === 'move') {
+        // Drop: the block lands after every other block whose centre is left of its own centre.
+        const layout = this.store.layout();
+        const from = layout.findIndex((it) => it.block.id === id);
+        const r = d.el.getBoundingClientRect();
+        const centre = r.left + r.width / 2;
+        const track = this.$.track.getBoundingClientRect();
+        const to = layout.filter((it, i) => i !== from && track.left + (it.startBar + it.totalBars / 2) * this.ppb < centre).length;
+        this.store.moveBlock(from, to);
+      } else this.store.resizeBlock(id, d.repeats, d.kind);
+      this.render();
     };
     tl.addEventListener('pointerup', end);
     tl.addEventListener('pointercancel', end);
   }
 }
 
+export const MOD = /Mac|iP(hone|ad|od)/.test(navigator.platform) ? '⌘' : 'Ctrl+';
 const fmtTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 export const fmtBpm = (b) => (Math.abs(b - Math.round(b)) < 0.05 ? String(Math.round(b)) : b.toFixed(1));

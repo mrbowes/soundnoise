@@ -516,3 +516,39 @@ footer.top .midi-dot { width: 6px; height: 6px; }
   .transport { gap: 6px; }
   .transport .tbtn { padding: 9px 12px; }
 }
+
+/* ---------- timeline: marker, stretch handles, silence ---------- */
+.ar-ruler { cursor: pointer; }
+.ar-playhead { z-index: 3; }
+.ar-playhead::before { content: ''; position: absolute; top: 0; left: -5px; border: 6px solid transparent; border-top: 9px solid var(--rec); border-bottom: 0; }
+.ar-h { position: absolute; top: 0; bottom: 0; width: 9px; cursor: ew-resize; touch-action: none; }
+.ar-h.l { left: 0; }
+.ar-h.r { right: 0; }
+.ar-h::after { content: ''; position: absolute; top: 30%; bottom: 14%; left: 3px; width: 3px; border-radius: 2px; background: #fff; opacity: 0; }
+.ar-blk:hover .ar-h::after { opacity: 0.45; }
+.ar-blk.selected .ar-h::after, .ar-blk .ar-h:hover::after { opacity: 0.9; }
+.ar-blk.rest { background: none; border-style: dashed; }
+.ar-blk.rest .ar-bl { opacity: 0.7; font-weight: 400; }
+@media (pointer: coarse) { .ar-blk.selected .ar-h { width: 14px; } }
+
+/* ---------- tuner ---------- */
+.tu-face { --tone: var(--muted); text-align: center; padding: 8px 8px 12px; margin: 8px 0; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; }
+.tu-face[data-state='ok'] { --tone: var(--play); }
+.tu-face[data-state='flat'], .tu-face[data-state='sharp'] { --tone: var(--accent); }
+.tu-face svg { display: block; width: min(260px, 100%); margin: 0 auto; }
+.tu-face svg line { stroke: var(--muted); stroke-width: 1.5; }
+.tu-face svg line.mid { stroke: var(--play); stroke-width: 3; }
+.tu-face svg circle { fill: var(--tone); }
+.tu-needle { transform-origin: 100px 98px; transition: transform 0.12s ease-out; }
+.tu-face .tu-needle line { stroke: var(--tone); stroke-width: 2.5; }
+.tu-note { font: 800 40px/1.1 var(--mono); color: var(--text); margin-top: 4px; }
+.tu-face[data-state='ok'] .tu-note { color: var(--play); }
+.tu-msg { font-size: 14px; color: var(--text); min-height: 20px; }
+.tu-sub { font: 11px var(--mono); color: var(--muted); min-height: 15px; }
+.tu-strings, .tu-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0; }
+.tu-str { flex: 1 1 auto; font-family: var(--mono); }
+.tu-str.on { background: var(--accent); border-color: var(--accent); color: #111; }
+.tu-str.near { box-shadow: 0 0 0 2px var(--accent); }
+.tu-str.ok { box-shadow: 0 0 0 2px var(--play); }
+.tu-start.on { background: var(--play); border-color: var(--play); color: #111; }
+#tuCustom { background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; min-width: 0; font-family: var(--mono); }

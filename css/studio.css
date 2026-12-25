@@ -453,3 +453,20 @@ html[data-theme='studio'] .src-seg button.recsrc::before { color: #d0261b; text-
 html[data-theme='studio'] .t-div { background: #4a3a28; }
 html[data-theme='studio'] .io-strip .lat-readout { color: #c9b48a; }
 html[data-theme='studio'] .ed-delete:not(:disabled) { color: #9c1810; }
+
+/* ---------- tuner (studio): amber-lit VU meter ---------- */
+html[data-theme='studio'] .tu-face { --tone: #4a3a26; background: radial-gradient(circle at 50% 25%, #fff4cf, #f6dc95 50%, #d9a94c); border: 4px solid #17120d; border-radius: 4px; box-shadow: 0 1px 0 #ffffff33, inset 0 0 24px #a0640f66; }
+html[data-theme='studio'] .tu-face[data-state='ok'] { --tone: #1d6b34; }
+html[data-theme='studio'] .tu-face[data-state='flat'], html[data-theme='studio'] .tu-face[data-state='sharp'] { --tone: #b3180e; }
+html[data-theme='studio'] .tu-face svg line { stroke: #4a3a26; }
+html[data-theme='studio'] .tu-face svg line.mid { stroke: #1d6b34; }
+html[data-theme='studio'] .tu-face .tu-needle line { stroke: var(--tone); }
+html[data-theme='studio'] .tu-note { font-family: var(--engrave); color: #2a2014; }
+html[data-theme='studio'] .tu-face[data-state='ok'] .tu-note { color: #1d6b34; }
+html[data-theme='studio'] .tu-msg { color: #2a2014; }
+html[data-theme='studio'] .tu-sub { color: #5a4127; }
+html[data-theme='studio'] .tu-str.on { background: radial-gradient(ellipse at 50% 40%, #fff3c4, #ffc04a 55%, #e08a12); border-color: #8a5a10; color: #3a2200; }
+html[data-theme='studio'] .tu-start.on { background: radial-gradient(ellipse at 50% 40%, #d8ffd0, #45d16f 55%, #1d6b34); color: #072b10; }
+html[data-theme='studio'] .tu-str.near { box-shadow: 0 0 0 3px #ffb347; }
+html[data-theme='studio'] .tu-str.ok { box-shadow: 0 0 0 3px #45d16f; }
+html[data-theme='studio'] #tuCustom { background: linear-gradient(#0c0c0b, #1b1b19); color: #ffcf7a; border-color: #000; }
